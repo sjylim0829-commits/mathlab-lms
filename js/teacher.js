@@ -212,10 +212,12 @@ const TeacherModule = {
               ${act.desc}
             </p>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-card); padding-top: 0.6rem; margin-top: 0.4rem;">
-            <div style="display: flex; gap: 0.4rem; align-items: center;">
-              <span style="font-size: 0.7rem; color: var(--text-dim);">📐 탐구 모듈</span>
-              <button class="btn btn-sm" style="padding: 0.2rem 0.5rem; font-size: 0.7rem; background: rgba(239, 68, 68, 0.08); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px; cursor: pointer;" onclick="TeacherModule.deleteActivity('${act.id}')">
+          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-card); padding-top: 0.6rem; margin-top: 0.4rem; gap: 0.5rem; flex-wrap: wrap;">
+            <div style="display: flex; gap: 0.3rem; align-items: center;">
+              <button class="btn btn-sm" style="padding: 0.25rem 0.55rem; font-size: 0.72rem; background: rgba(99, 102, 241, 0.08); color: var(--violet-bright); border: 1px solid rgba(99, 102, 241, 0.25); border-radius: 6px; cursor: pointer; font-weight: 700;" onclick="TeacherModule.openEditModal('${act.id}')">
+                ✏️ 수정
+              </button>
+              <button class="btn btn-sm" style="padding: 0.25rem 0.55rem; font-size: 0.72rem; background: rgba(239, 68, 68, 0.08); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px; cursor: pointer; font-weight: 700;" onclick="TeacherModule.deleteActivity('${act.id}')">
                 🗑️ 삭제
               </button>
             </div>
@@ -238,6 +240,8 @@ const TeacherModule = {
       </div>
     `;
 
+    const freshActiveUrl = activeAct && activeAct.url ? (typeof CloudDB !== 'undefined' ? CloudDB.getFreshActivityUrl(activeAct.url) : activeAct.url) : '';
+
     const workspaceHtml = activeAct ? `
         <div class="glass-card embed-workspace-container" id="teacher-workspace-card" style="margin-bottom: 2rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.8rem;">
@@ -248,13 +252,19 @@ const TeacherModule = {
               </h3>
             </div>
             <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;">
+              <button class="btn btn-outline-violet" onclick="TeacherModule.reloadActivityIframe(true)" style="display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; padding: 0.45rem 0.85rem; background: #ffffff; font-weight: 700;" title="수정된 소스코드/페이지를 캐시 없이 즉시 새로고침합니다.">
+                🔄 최신 수정사항 새로고침
+              </button>
+              <button class="btn btn-sm" onclick="TeacherModule.openEditModal('${activeAct.id}')" style="display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; padding: 0.45rem 0.85rem; background: rgba(99, 102, 241, 0.08); color: var(--violet-bright); border: 1px solid var(--border-violet); border-radius: 8px; font-weight: 700;">
+                ✏️ 활동 정보/URL 수정
+              </button>
               <button class="btn btn-primary" onclick="TeacherModule.toggleFullscreenEmbed()" style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); font-weight: 700;">
                 ⤢ 큰 화면 모드 (전체 화면)
               </button>
             </div>
           </div>
           <div id="embed-app-container" style="background: #f8fafc; border: 1px solid var(--border-card); border-radius: var(--radius-md); padding: 0.75rem; min-height: 600px; display: flex; flex-direction: column; justify-content: center;">
-            <iframe src="${activeAct.url || ''}" style="width: 100%; height: 760px; border: none; border-radius: var(--radius-sm);" title="${activeAct.title}"></iframe>
+            <iframe id="teacher-activity-iframe" src="${freshActiveUrl}" style="width: 100%; height: 760px; border: none; border-radius: var(--radius-sm);" title="${activeAct.title}"></iframe>
           </div>
         </div>
 
@@ -307,7 +317,7 @@ const TeacherModule = {
               <h2 style="font-size: 1.6rem; font-weight: 800;">📐 탐구 활동: 등록 & 실행 센터</h2>
             </div>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.3rem;">
-              Git에 커밋·푸시된 수학 탐구 모듈 URL을 등록하여 학년별로 학생에게 탐구 활동을 배포합니다. | 현재 등록: <strong style="color: var(--violet-bright);">${activities.length}개</strong>
+              수학 탐구 모듈 URL을 등록하고 수정하여 학년별로 학생에게 탐구 활동을 배포합니다. | 현재 등록: <strong style="color: var(--violet-bright);">${activities.length}개</strong>
             </p>
           </div>
 
@@ -344,7 +354,7 @@ const TeacherModule = {
               <label class="form-label" style="color: var(--violet-bright); font-weight: 700;">
                 🌐 탐구 활동 모듈 URL 주소
               </label>
-              <input type="url" id="embed-url-input" class="input-control" required placeholder="탐구 활동 모듈 URL 주소를 입력하세요">
+              <input type="text" id="embed-url-input" class="input-control" required placeholder="웹 앱 URL 또는 상대 경로(예: activities/circumcenter-app/index.html)">
             </div>
 
             <div class="form-group">
@@ -357,6 +367,53 @@ const TeacherModule = {
               <button type="submit" class="btn btn-primary" style="font-weight: 800;">🚀 탐구 활동 등록하기</button>
             </div>
           </form>
+        </div>
+
+        <!-- Edit Activity Modal -->
+        <div id="activity-edit-modal" class="modal-overlay" style="display: none;">
+          <div class="modal-card glass-card fade-in">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-card); padding-bottom: 0.75rem;">
+              <h3 style="font-size: 1.2rem; font-weight: 800; color: var(--violet-bright); display: flex; align-items: center; gap: 0.5rem;">
+                ✏️ 탐구활동 정보 및 URL 수정
+              </h3>
+              <button type="button" onclick="TeacherModule.closeEditModal()" style="background: none; border: none; font-size: 1.5rem; color: var(--text-dim); cursor: pointer; line-height: 1;">&times;</button>
+            </div>
+            <form onsubmit="TeacherModule.handleUpdateActivity(event)" style="display: flex; flex-direction: column; gap: 1rem;">
+              <input type="hidden" id="edit-act-id">
+              <div class="form-group">
+                <label class="form-label" style="font-weight: 700;">탐구 활동 제목</label>
+                <input type="text" id="edit-title-input" class="input-control" required placeholder="탐구 활동 제목">
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="font-weight: 700;">노출 대상 학년</label>
+                <select id="edit-grade-select" class="input-control" style="font-weight: 700; color: #3730a3;">
+                  <option value="1">🌱 1학년 전용</option>
+                  <option value="2">🌿 2학년 전용</option>
+                  <option value="3">🌳 3학년 전용</option>
+                  <option value="all">🏫 전체 학년 공통</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="color: var(--violet-bright); font-weight: 700;">
+                  🌐 탐구 활동 모듈 URL 주소 (수정 시 실시간 반영)
+                </label>
+                <input type="text" id="edit-url-input" class="input-control" required placeholder="수정된 탐구 모듈 URL 주소">
+                <span style="font-size: 0.75rem; color: var(--text-dim); margin-top: 0.25rem; display: block;">
+                  💡 새 버전 배포 URL 또는 상대 경로(<code>activities/circumcenter-app/index.html</code>)를 입력하세요.
+                </span>
+              </div>
+              <div class="form-group">
+                <label class="form-label">탐구 활동 설명</label>
+                <textarea id="edit-desc-input" class="input-control" rows="2" placeholder="문제 설명 및 수식 안내"></textarea>
+              </div>
+              <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.5rem;">
+                <button type="button" class="btn btn-secondary" onclick="TeacherModule.closeEditModal()">취소</button>
+                <button type="submit" class="btn btn-primary" style="font-weight: 800; background: linear-gradient(135deg, #4f46e5, #6366f1);">
+                  💾 수정사항 저장 및 즉시 반영
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
 
         <!-- Catalog List -->
@@ -376,7 +433,6 @@ const TeacherModule = {
     `;
   },
 
-
   selectActivity(actId) {
     this.activeActivityId = actId;
     const mainView = document.getElementById('teacher-main-view');
@@ -393,6 +449,77 @@ const TeacherModule = {
     if (container) {
       container.style.display = container.style.display === 'none' ? 'block' : 'none';
     }
+  },
+
+  openEditModal(actId) {
+    const activities = this.getActivities();
+    const act = activities.find(a => String(a.id) === String(actId));
+    if (!act) return;
+
+    const modal = document.getElementById('activity-edit-modal');
+    if (!modal) return;
+
+    document.getElementById('edit-act-id').value = act.id;
+    document.getElementById('edit-title-input').value = act.title || '';
+    document.getElementById('edit-grade-select').value = act.targetGrade || 'all';
+    document.getElementById('edit-url-input').value = act.url || '';
+    document.getElementById('edit-desc-input').value = act.desc || '';
+
+    modal.style.display = 'flex';
+  },
+
+  closeEditModal() {
+    const modal = document.getElementById('activity-edit-modal');
+    if (modal) modal.style.display = 'none';
+  },
+
+  async handleUpdateActivity(e) {
+    e.preventDefault();
+    const id = document.getElementById('edit-act-id').value;
+    const title = document.getElementById('edit-title-input').value.trim();
+    const targetGrade = document.getElementById('edit-grade-select').value;
+    const url = document.getElementById('edit-url-input').value.trim();
+    const desc = document.getElementById('edit-desc-input').value.trim();
+
+    if (!title || !url) {
+      alert('활동 제목과 모듈 URL을 입력해 주세요.');
+      return;
+    }
+
+    let gradeLabel = '전체학년공통';
+    if (targetGrade === '1') gradeLabel = '1학년전용';
+    else if (targetGrade === '2') gradeLabel = '2학년전용';
+    else if (targetGrade === '3') gradeLabel = '3학년전용';
+
+    const updatedAct = {
+      id: id,
+      title: title,
+      grade: gradeLabel,
+      targetGrade: targetGrade,
+      url: url,
+      desc: desc,
+      type: 'gas'
+    };
+
+    if (typeof CloudDB !== 'undefined' && CloudDB.updateActivity) {
+      await CloudDB.updateActivity(updatedAct);
+    } else {
+      const activities = this.getActivities();
+      const idx = activities.findIndex(a => String(a.id) === String(id));
+      if (idx >= 0) activities[idx] = updatedAct;
+      this.saveActivities(activities);
+    }
+
+    this.closeEditModal();
+    this.activeActivityId = id;
+
+    const mainView = document.getElementById('teacher-main-view');
+    if (mainView) {
+      mainView.innerHTML = this.renderActivityBuilder();
+    }
+
+    this.reloadActivityIframe(true);
+    alert(`🎉 [탐구 활동 수정 완료]\n\n제목: ${title}\n\n수정사항이 즉시 반영되었습니다.`);
   },
 
   handleRegisterEmbeddedActivity(e) {
@@ -442,7 +569,21 @@ const TeacherModule = {
     alert(`🎉 [신규 탐구 활동 등록 완료!]\n\n제목: ${title}\n\n등록된 탐구 활동 목록 카드에 추가되었으며 자동으로 선택되어 실행되었습니다.`);
   },
 
+  reloadActivityIframe(forceTimestamp = true) {
+    const iframe = document.getElementById('teacher-activity-iframe') || document.querySelector('#embed-app-container iframe');
+    if (!iframe) return;
+
+    const activities = this.getActivities();
+    const activeAct = activities.find(a => String(a.id) === String(this.activeActivityId)) || activities[0];
+    if (activeAct && activeAct.url) {
+      const freshUrl = typeof CloudDB !== 'undefined' ? CloudDB.getFreshActivityUrl(activeAct.url, forceTimestamp) : activeAct.url;
+      iframe.src = freshUrl;
+      console.log('🔄 [TeacherModule] Force refreshed iframe to:', freshUrl);
+    }
+  },
+
   reloadInteractiveApp() {
+    this.reloadActivityIframe(true);
     const mainView = document.getElementById('teacher-main-view');
     if (mainView) {
       mainView.innerHTML = this.renderActivityBuilder();
@@ -452,9 +593,9 @@ const TeacherModule = {
   deleteActivity(actId) {
     if (!confirm('정말 이 탐구 활동을 삭제하시겠습니까?\n삭제 후 복구할 수 없습니다.')) return;
     const activities = this.getActivities();
-    const updated = activities.filter(a => a.id !== actId);
+    const updated = activities.filter(a => String(a.id) !== String(actId));
     this.saveActivities(updated);
-    if (this.activeActivityId === actId) {
+    if (String(this.activeActivityId) === String(actId)) {
       this.activeActivityId = updated.length > 0 ? updated[0].id : null;
     }
 

@@ -94,10 +94,15 @@ const StudentModule = {
         <div class="glass-card embed-workspace-container" id="student-workspace-card" style="margin-bottom: 1.5rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; flex-wrap: wrap; gap: 0.5rem;">
             <span class="status-indicator live"><span class="dot"></span> 🖥️ 탐구활동 인터랙티브 실습 공간 (확대 가능)</span>
-            <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
               <span style="font-size: 0.75rem; color: var(--text-dim);">
                 ${activeAct.url ? '🌐 math-app 연동 웹 앱 내장됨' : '📐 Canvas 시뮬레이터'}
               </span>
+              ${activeAct.url ? `
+                <button class="btn btn-outline-violet" onclick="StudentModule.reloadActivityIframe(true)" style="padding: 0.3rem 0.75rem; font-size: 0.8rem; background: #ffffff; font-weight: 700;" title="선생님이 수정한 탐구활동을 최신 상태로 새로고침합니다.">
+                  🔄 최신 수정사항 새로고침
+                </button>
+              ` : ''}
               <button class="btn btn-primary" onclick="StudentModule.toggleFullscreenEmbed()" style="padding: 0.3rem 0.8rem; font-size: 0.8rem; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); font-weight: 700;">
                 ⤢ 큰 화면 모드 (전체 화면)
               </button>
@@ -106,7 +111,7 @@ const StudentModule = {
 
           <div id="student-embed-container" style="background: #f8fafc; border: 1px solid var(--border-card); border-radius: var(--radius-md); padding: 0.75rem; min-height: 600px;">
             ${activeAct.url ? `
-              <iframe id="math-app-iframe" src="${activeAct.url}" style="width: 100%; height: 760px; border: none; border-radius: var(--radius-sm);" title="${activeAct.title}" onload="StudentModule.onIframeLoaded(this)"></iframe>
+              <iframe id="math-app-iframe" src="${typeof CloudDB !== 'undefined' ? CloudDB.getFreshActivityUrl(activeAct.url) : activeAct.url}" style="width: 100%; height: 760px; border: none; border-radius: var(--radius-sm);" title="${activeAct.title}" onload="StudentModule.onIframeLoaded(this)"></iframe>
             ` : `
               <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.5rem;">
                 <div class="grapher-wrapper">
@@ -168,6 +173,19 @@ const StudentModule = {
         }, '*');
       }
     } catch(e) {}
+  },
+
+  reloadActivityIframe(forceTimestamp = true) {
+    const iframe = document.getElementById('math-app-iframe');
+    if (!iframe) return;
+
+    const allActivities = typeof TeacherModule !== 'undefined' ? TeacherModule.getActivities() : [];
+    const activeAct = allActivities.find(a => String(a.id) === String(this.activeActivityId)) || allActivities[0];
+    if (activeAct && activeAct.url) {
+      const freshUrl = typeof CloudDB !== 'undefined' ? CloudDB.getFreshActivityUrl(activeAct.url, forceTimestamp) : activeAct.url;
+      iframe.src = freshUrl;
+      console.log('🔄 [StudentModule] Force refreshed student iframe to:', freshUrl);
+    }
   },
 
   notifyLMSBridgeHandshake() {

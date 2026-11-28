@@ -1,11 +1,36 @@
 /**
- * Yeongseo Middle School Math LMS - Unified Smart Auth & Sign-Up Engine (Sleek Modern White Theme)
- * Teacher: Jongyoon Lim (임종윤 교사 - 영서중학교)
+ * curlymath — Core Application Shell, Authentication & Immersive Bridge
+ * Yeongseo Middle School Mathematics LMS
  */
 
+const Icons = {
+  overview: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
+  checklist: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+  compass: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>',
+  inbox: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
+  archive: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+  arrowLeft: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>',
+  arrowRight: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>',
+  external: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+  plus: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  trash: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+  copy: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  upload: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  download: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+  print: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+  check: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+  menu: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>',
+  minimize: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
+  maximize: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
+  refresh: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+  key: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
+  logout: '<svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>'
+};
+window.Icons = Icons;
+
 const AppState = {
-  currentUser: null, // { id: 'test', name: '임종윤 교사 (영서중학교)', role: 'teacher' }
-  demoStudents: []   // Populated dynamically from CloudDB
+  currentUser: null,
+  demoStudents: []
 };
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -15,10 +40,76 @@ document.addEventListener('DOMContentLoaded', () => {
 const App = {
   async init() {
     this.restoreUserSession();
+    AppState.demoStudents = (typeof CloudDB !== 'undefined' && CloudDB.getStudentsFromLocal)
+      ? CloudDB.getStudentsFromLocal()
+      : [];
     this.bindGlobalMessageListener();
+    this.bindKeyboardShortcuts();
+    this.checkUrlEmbedParameters();
+    // Instant 0ms First Render from local state, then hydrate from Supabase in background
+    this.renderAppShell();
+
     await this.syncCloudDatabase();
     this.checkUrlEmbedParameters();
-    this.renderAppShell();
+    this.refreshViewAfterSync();
+  },
+
+  refreshViewAfterSync() {
+    // Do not interrupt if user is typing in login/signup inputs or has an immersive iframe open
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')) {
+      return;
+    }
+    if (!AppState.currentUser) return;
+
+    if (AppState.currentUser.role === 'teacher') {
+      if (typeof TeacherModule !== 'undefined' && !TeacherModule.previewActivityId) {
+        const mainView = document.getElementById('teacher-main-view');
+        if (mainView) mainView.innerHTML = TeacherModule.renderActiveTabView();
+      }
+    } else if (typeof StudentModule !== 'undefined' && !StudentModule.isImmersiveOpen) {
+      StudentModule.render();
+    }
+  },
+
+  escapeHtml(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
+  toast(message, type = 'default') {
+    const stack = document.getElementById('toast-root');
+    if (!stack) return;
+    const item = document.createElement('div');
+    item.className = `toast-item ${type === 'error' ? 'error' : ''}`;
+    item.innerHTML = `${type === 'error' ? '' : Icons.check}<span>${this.escapeHtml(message)}</span>`;
+    stack.appendChild(item);
+    setTimeout(() => {
+      if (item.parentNode) item.parentNode.removeChild(item);
+    }, 2600);
+  },
+
+  buildEmbedUrl(rawUrl, userOverride) {
+    if (!rawUrl) return '';
+    const u = userOverride || AppState.currentUser;
+    try {
+      const parsed = new URL(rawUrl, window.location.href);
+      parsed.searchParams.set('lms_embed', '1');
+      if (u && u.id) {
+        parsed.searchParams.set('lms_uid', String(u.id));
+        parsed.searchParams.set('lms_name', String(u.name || ''));
+        parsed.searchParams.set('lms_grade', String(u.grade || '2'));
+        parsed.searchParams.set('lms_class', String(u.classNum || '1'));
+        parsed.searchParams.set('lms_role', u.role === 'teacher' ? 'teacher' : 'student');
+      }
+      return parsed.toString();
+    } catch (e) {
+      return rawUrl;
+    }
   },
 
   restoreUserSession() {
@@ -33,18 +124,36 @@ const App = {
   saveUserSession(user) {
     AppState.currentUser = user;
     try {
-      localStorage.setItem('curlymath_session_user', JSON.stringify(user));
+      if (user) {
+        localStorage.setItem('curlymath_session_user', JSON.stringify(user));
+      } else {
+        localStorage.removeItem('curlymath_session_user');
+      }
     } catch (e) {}
   },
 
   logout() {
-    if (confirm('🔒 로그아웃 하시겠습니까?')) {
-      AppState.currentUser = null;
-      try {
-        localStorage.removeItem('curlymath_session_user');
-      } catch (e) {}
-      this.renderAppShell();
+    document.body.classList.remove('immersive-open');
+    if (typeof StudentModule !== 'undefined') {
+      StudentModule.activeActivityId = null;
+      StudentModule.isImmersiveOpen = false;
     }
+    this.saveUserSession(null);
+    this.renderAppShell();
+  },
+
+  bindKeyboardShortcuts() {
+    if (this._escBound) return;
+    this._escBound = true;
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (typeof StudentModule !== 'undefined' && StudentModule.isImmersiveOpen) {
+          StudentModule.closeImmersiveActivity();
+        } else if (typeof TeacherModule !== 'undefined' && TeacherModule.previewActivityId) {
+          TeacherModule.closePreviewActivity();
+        }
+      }
+    });
   },
 
   bindGlobalMessageListener() {
@@ -58,9 +167,9 @@ const App = {
       if (data.type === 'MATH_LMS_REQUEST_STUDENT_INFO') {
         const student = AppState.currentUser || {
           id: '20328',
-          name: '홍길동',
+          name: '학생',
           grade: '2',
-          classNum: '3',
+          classNum: '1',
           role: 'student'
         };
         if (event.source && typeof event.source.postMessage === 'function') {
@@ -70,24 +179,35 @@ const App = {
           }, '*');
         }
       } else if (data.type === 'MATH_LMS_SUBMIT') {
-        console.log('[LMS MessageListener] Received math-app activity submission:', data);
-        const currentUser = AppState.currentUser || { id: '20328', name: '홍길동', grade: '2', classNum: '3' };
-        
-        const activityTitle = data.activityTitle || 'math-app 외부 수학 탐구활동';
+        const currentUser = AppState.currentUser || { id: '20328', name: '학생', grade: '2', classNum: '1' };
+        const activityTitle = data.activityTitle || '수학 탐구 과제';
         const answerText = data.answerText || (typeof data.details === 'object' ? JSON.stringify(data.details) : String(data.details || ''));
         const score = typeof data.score === 'number' ? data.score : 100;
 
-        await CloudDB.saveActivityResult({
-          studentId: currentUser.id || '20328',
-          studentName: currentUser.name || '홍길동',
-          grade: currentUser.grade || '2',
-          classNum: currentUser.classNum || '3',
-          activityTitle: activityTitle,
-          answerText: answerText,
-          score: score
-        });
+        if (data.alreadySavedToCloud) {
+          CloudDB.saveSubmissionToLocal({
+            studentId: String(currentUser.id || '20328'),
+            studentName: String(currentUser.name || '학생'),
+            grade: Number(currentUser.grade || 2),
+            classNum: Number(currentUser.classNum || 1),
+            activityTitle: activityTitle,
+            answerText: answerText,
+            score: score,
+            submittedAt: new Date().toLocaleString('ko-KR')
+          });
+        } else {
+          await CloudDB.saveActivityResult({
+            studentId: currentUser.id || '20328',
+            studentName: currentUser.name || '학생',
+            grade: currentUser.grade || '2',
+            classNum: currentUser.classNum || '1',
+            activityTitle: activityTitle,
+            answerText: answerText,
+            score: score
+          });
+        }
 
-        console.log(`⚡ [Supabase Cloud DB] Silently saved student learning record: ${currentUser.name} (${currentUser.id}) - ${activityTitle}`);
+        this.toast('탐구 제출 기록이 저장되었습니다.');
 
         if (typeof TeacherModule !== 'undefined' && TeacherModule.activeTab === 'analytics') {
           TeacherModule.switchTab('analytics');
@@ -100,10 +220,9 @@ const App = {
     try {
       const params = new URLSearchParams(window.location.search);
       const embedUrl = params.get('embed_url') || params.get('math_app_url');
-      const title = params.get('title') || '[math-app] 외부 수학 탐구활동';
+      const title = params.get('title') || '수학 탐구 과제';
 
       if (embedUrl) {
-        console.log('[LMS UrlEmbed] Auto-embedding math-app URL:', embedUrl);
         const activities = TeacherModule.getActivities();
         const existingIdx = activities.findIndex(a => a.url === embedUrl);
         let targetId = '';
@@ -115,15 +234,20 @@ const App = {
           activities.unshift({
             id: targetId,
             title: title,
-            grade: '2학년 전체 (1~8반)',
+            grade: '전체학년공통',
+            targetGrade: 'all',
             url: embedUrl,
-            desc: 'math-app 프로젝트에서 개발하여 자동으로 LMS에 연동 임베딩된 외부 수학 탐구 모듈입니다.',
+            desc: '연결된 외부 수학 탐구 과제입니다.',
             type: 'gas'
           });
           TeacherModule.saveActivities(activities);
         }
 
         TeacherModule.activeActivityId = targetId;
+        if (typeof StudentModule !== 'undefined') {
+          StudentModule.activeActivityId = targetId;
+          StudentModule.isImmersiveOpen = true;
+        }
       }
     } catch (e) {
       console.warn('[LMS UrlEmbed] Check error:', e);
@@ -138,7 +262,6 @@ const App = {
         await CloudDB.fetchRegisteredActivities();
       }
     } catch (e) {
-      console.warn('Sync failed, using fallback empty array', e);
       AppState.demoStudents = CloudDB.getStudentsFromLocal();
     }
   },
@@ -148,228 +271,283 @@ const App = {
     if (!rootEl) return;
 
     if (!AppState.currentUser) {
-      rootEl.innerHTML = `
-        <div style="flex: 1; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1.5rem;">
-          ${this.renderLandingLogin()}
-        </div>
-      `;
+      document.body.classList.remove('immersive-open');
+      rootEl.innerHTML = this.renderLandingLogin();
+      return;
+    }
+
+    const isTeacher = AppState.currentUser.role === 'teacher';
+
+    if (isTeacher) {
+      document.body.classList.remove('immersive-open');
+      rootEl.innerHTML = this.renderTeacherShell();
+      TeacherModule.init();
     } else {
-      const isTeacher = AppState.currentUser.role === 'teacher';
+      rootEl.innerHTML = this.renderStudentShell();
+      StudentModule.init();
+    }
+  },
 
-      rootEl.innerHTML = `
-        <div style="display: flex; flex-direction: column; min-height: 100vh;">
-          <!-- Mobile Top Navigation Header Bar -->
-          <div class="mobile-header-bar">
-            <a class="brand" onclick="App.init()">
-              <svg class="brand-icon" viewBox="0 0 48 48" fill="none">
-                <rect x="8" y="8" width="32" height="32" rx="10" fill="rgba(99, 102, 241, 0.12)" stroke="#6366f1" stroke-width="2"/>
-                <path d="M16 32 L24 16 L32 32" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <div>
-                <span class="brand-name" style="font-size: 1.1rem;">영서중 수학 LMS</span>
-              </div>
+  renderStudentShell() {
+    const u = AppState.currentUser;
+    const studentGrade = u.grade || '2';
+    const studentClass = u.classNum || '1';
+    const activeTab = (typeof StudentModule !== 'undefined' && StudentModule.activeTab) ? StudentModule.activeTab : 'lab';
+
+    return `
+      <div class="student-shell">
+        <header class="student-topbar">
+          <div class="student-topbar-left">
+            <a class="brand-inline" onclick="StudentModule.switchTab('lab')">
+              <span class="brand-mark sm">cm</span>
+              <span class="brand-wordmark">curlymath</span>
             </a>
+            <span class="topbar-sep"></span>
+            <nav class="segmented-tabs" aria-label="학생 메뉴">
+              <button type="button" class="segmented-tab ${activeTab === 'lab' ? 'active' : ''}" onclick="StudentModule.switchTab('lab')">
+                과제 목록
+              </button>
+              <button type="button" class="segmented-tab ${activeTab === 'history' ? 'active' : ''}" onclick="StudentModule.switchTab('history')">
+                제출 기록
+              </button>
+            </nav>
+          </div>
 
-            <button class="mobile-nav-toggle-btn" onclick="App.toggleMobileSidebar()">
-              ☰ 메뉴
+          <div class="student-topbar-right">
+            ${u.isRealTeacher ? `
+              <button type="button" class="btn btn-sm btn-secondary" onclick="App.toggleUserRole()">
+                교사 화면 복귀
+              </button>
+            ` : ''}
+            <span class="user-meta-pill">
+              <span class="hide-sm">${this.escapeHtml(studentGrade)}학년 ${this.escapeHtml(studentClass)}반 ·</span>
+              <strong>${this.escapeHtml(u.name)}</strong>
+              <span class="hide-sm tabular-nums" style="color: var(--text-tertiary);">(${this.escapeHtml(u.id)})</span>
+            </span>
+            <button type="button" class="btn btn-sm btn-ghost" onclick="App.logout()" title="로그아웃">
+              ${Icons.logout}
+              <span class="hide-sm">로그아웃</span>
             </button>
           </div>
+        </header>
 
-          <div class="app-container">
-            <!-- Vertical Sidebar Navigation -->
-            <aside class="sidebar">
-              <div>
-                <div class="sidebar-header">
-                  <a class="brand" onclick="App.init()">
-                    <svg class="brand-icon" viewBox="0 0 48 48" fill="none">
-                      <rect x="8" y="8" width="32" height="32" rx="10" fill="rgba(99, 102, 241, 0.12)" stroke="#6366f1" stroke-width="2"/>
-                      <path d="M16 32 L24 16 L32 32" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    <div>
-                      <span class="brand-name" style="white-space: nowrap;">영서중 수학 LMS</span>
-                      <span class="brand-tag" style="white-space: nowrap; flex-shrink: 0;">${isTeacher ? '임종윤 교사' : '학생 탐구실'}</span>
-                    </div>
-                  </a>
+        <main id="student-main-view" class="student-main"></main>
+        <div id="immersive-root"></div>
+      </div>
+    `;
+  },
+
+  renderTeacherShell() {
+    const u = AppState.currentUser;
+    const activeTab = (typeof TeacherModule !== 'undefined' && TeacherModule.activeTab) ? TeacherModule.activeTab : 'dashboard';
+
+    return `
+      <div class="teacher-shell">
+        <!-- Tablet / Mobile Top Bar -->
+        <header class="teacher-topbar-mobile no-print">
+          <a class="brand-inline" onclick="TeacherModule.switchTab('dashboard')">
+            <span class="brand-mark sm">cm</span>
+            <span class="brand-wordmark">curlymath</span>
+            <span class="badge badge-neutral">교사용</span>
+          </a>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="App.toggleMobileSidebar()">
+            ${Icons.menu}
+            <span>메뉴</span>
+          </button>
+        </header>
+
+        <div class="sidebar-backdrop" onclick="App.closeMobileSidebar()"></div>
+
+        <aside class="sidebar no-print">
+          <div>
+            <div class="sidebar-brand-row">
+              <a class="brand-inline" onclick="TeacherModule.switchTab('dashboard')">
+                <span class="brand-mark sm">cm</span>
+                <div>
+                  <div class="brand-wordmark">curlymath</div>
+                  <div style="font-size: 0.72rem; color: var(--text-tertiary);">영서중학교 수학과</div>
                 </div>
+              </a>
+            </div>
 
-                <!-- Vertical Sidebar Menu -->
-                <nav class="sidebar-nav">
-                  ${isTeacher ? `
-                    <button class="sidebar-nav-item teacher-tab-btn active" data-tab="dashboard" style="white-space: nowrap;">
-                      📊 수업 메인 대시보드
-                    </button>
-                    <button class="sidebar-nav-item teacher-tab-btn" data-tab="progress-tracker" style="white-space: nowrap;">
-                      📚 수업 진도 관리
-                    </button>
-                    <button class="sidebar-nav-item teacher-tab-btn" data-tab="archive-seteuk" style="white-space: nowrap;">
-                      📜 학생 기록 및 세특 생성
-                    </button>
-                    <button class="sidebar-nav-item teacher-tab-btn" data-tab="builder" style="white-space: nowrap;">
-                      📐 탐구 활동
-                    </button>
-                    <button class="sidebar-nav-item teacher-tab-btn" data-tab="analytics" style="white-space: nowrap;">
-                      📑 학업 이해도 분석
-                    </button>
-                  ` : `
-                    <button class="sidebar-nav-item student-tab-btn active" data-tab="lab" style="white-space: nowrap;">
-                      📐 나의 수학 탐구실
-                    </button>
-                    <button class="sidebar-nav-item student-tab-btn" data-tab="history" style="white-space: nowrap;">
-                      📜 제출 이력 및 세특 기록
-                    </button>
-                  `}
-                </nav>
-              </div>
-
-              <!-- Sidebar Footer User Profile -->
-              <div class="sidebar-footer">
-                ${isTeacher ? `
-                  <button class="btn btn-outline-violet" style="width: 100%; margin-bottom: 0.8rem; font-size: 0.8rem; white-space: nowrap;" onclick="App.toggleUserRole()">
-                    🔄 학생 화면 미리보기
-                  </button>
-                ` : (AppState.currentUser && AppState.currentUser.isRealTeacher) ? `
-                  <button class="btn btn-outline-violet" style="width: 100%; margin-bottom: 0.8rem; font-size: 0.8rem; white-space: nowrap; background: #e0e7ff; color: #3730a3; border-color: #a5b4fc;" onclick="App.toggleUserRole()">
-                    🔄 교사 대시보드로 복귀
-                  </button>
-                ` : ''}
-
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: nowrap;">
-                  <div style="display: flex; align-items: center; gap: 0.6rem; min-width: 0;">
-                    <div style="width: 32px; height: 32px; border-radius: 50%; background: ${isTeacher ? '#6366f1' : '#059669'}; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; flex-shrink: 0;">
-                      ${AppState.currentUser.name ? AppState.currentUser.name[0] : (isTeacher ? '임' : '학')}
-                    </div>
-                    <div style="min-width: 0; overflow: hidden;">
-                      <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${AppState.currentUser.name}</div>
-                      <div style="font-size: 0.7rem; color: var(--text-muted); white-space: nowrap;">${isTeacher ? '교사' : `${AppState.currentUser.grade || 1}학년 ${AppState.currentUser.classNum || 1}반 학생`}</div>
-                    </div>
-                  </div>
-                  <button onclick="App.logout()" style="background: #fef2f2; border: 1px solid #fca5a5; color: #dc2626; border-radius: 8px; cursor: pointer; font-size: 0.8rem; font-weight: 800; padding: 5px 10px; white-space: nowrap; flex-shrink: 0; transition: all 0.15s ease;" title="안전하게 로그아웃">
-                    🚪 로그아웃
-                  </button>
-                </div>
-              </div>
-            </aside>
-
-            <!-- Main Content Area -->
-            <main class="main-content">
-              <div id="teacher-main-view">
-                ${isTeacher ? TeacherModule.renderDashboard() : StudentModule.renderLabView()}
-              </div>
-            </main>
+            <div class="sidebar-section-label">수업 관리</div>
+            <nav class="sidebar-nav">
+              <button type="button" class="sidebar-nav-item teacher-tab-btn ${activeTab === 'dashboard' ? 'active' : ''}" data-tab="dashboard">
+                ${Icons.overview}
+                <span>수업 현황</span>
+              </button>
+              <button type="button" class="sidebar-nav-item teacher-tab-btn ${activeTab === 'progress-tracker' ? 'active' : ''}" data-tab="progress-tracker">
+                ${Icons.checklist}
+                <span>진도 체크리스트</span>
+              </button>
+              <button type="button" class="sidebar-nav-item teacher-tab-btn ${activeTab === 'builder' ? 'active' : ''}" data-tab="builder">
+                ${Icons.compass}
+                <span>탐구 과제 배포</span>
+              </button>
+              <button type="button" class="sidebar-nav-item teacher-tab-btn ${activeTab === 'analytics' ? 'active' : ''}" data-tab="analytics">
+                ${Icons.inbox}
+                <span>제출 현황 · 명부</span>
+              </button>
+              <button type="button" class="sidebar-nav-item teacher-tab-btn ${activeTab === 'archive-seteuk' ? 'active' : ''}" data-tab="archive-seteuk">
+                ${Icons.archive}
+                <span>학생 기록 · 세특</span>
+              </button>
+            </nav>
           </div>
-        </div>
-      `;
 
-      if (isTeacher) {
-        TeacherModule.init();
-      } else {
-        StudentModule.init();
-      }
-    }
+          <div class="sidebar-footer">
+            <button type="button" class="btn btn-sm btn-secondary" style="width: 100%;" onclick="App.toggleUserRole()">
+              학생 화면 미리보기
+            </button>
+
+            <div class="sidebar-user-row">
+              <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                <span class="user-avatar">${this.escapeHtml(u.name ? u.name[0] : '교')}</span>
+                <div style="min-width: 0;">
+                  <div style="font-size: 0.82rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    ${this.escapeHtml(u.name)}
+                  </div>
+                  <div style="font-size: 0.72rem; color: var(--text-tertiary);">교사 계정</div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-sm btn-ghost" onclick="App.logout()" title="로그아웃">
+                ${Icons.logout}
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <main class="workspace-main">
+          <div id="teacher-main-view">
+            ${TeacherModule.renderActiveTabView()}
+          </div>
+        </main>
+
+        <div id="immersive-root"></div>
+      </div>
+    `;
   },
 
   toggleMobileSidebar() {
     const sidebar = document.querySelector('.sidebar');
-    if (sidebar) {
-      sidebar.classList.toggle('mobile-open');
-    }
+    const backdrop = document.querySelector('.sidebar-backdrop');
+    if (sidebar) sidebar.classList.toggle('mobile-open');
+    if (backdrop) backdrop.classList.toggle('mobile-open');
+  },
+
+  closeMobileSidebar() {
+    const sidebar = document.querySelector('.sidebar');
+    const backdrop = document.querySelector('.sidebar-backdrop');
+    if (sidebar) sidebar.classList.remove('mobile-open');
+    if (backdrop) backdrop.classList.remove('mobile-open');
   },
 
   renderLandingLogin() {
     return `
-      <div class="login-card glass-card fade-in" style="max-width: 440px; width: 100%; margin: 0 auto; padding: 2.25rem 2rem;">
-        <div style="text-align: center; margin-bottom: 2rem;">
-          <div style="display: inline-flex; padding: 12px; background: rgba(99, 102, 241, 0.1); border-radius: 16px; margin-bottom: 1rem;">
-            <svg width="40" height="40" viewBox="0 0 48 48" fill="none">
-              <rect x="8" y="8" width="32" height="32" rx="10" fill="rgba(99, 102, 241, 0.12)" stroke="#6366f1" stroke-width="2"/>
-              <path d="M16 32 L24 16 L32 32" stroke="#4f46e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <h1 style="font-size: 1.8rem; font-weight: 800; color: var(--text-main);">영서중학교 수학 LMS</h1>
-          <p style="font-size: 0.9rem; color: var(--text-muted); margin-top: 0.4rem;">
-            담당 교사: <strong style="color: var(--violet-bright);">임종윤 교사</strong> | 대화형 수학 탐구실
-          </p>
-        </div>
-
-        <form id="login-form" onsubmit="App.handleLogin(event)">
-          <div class="form-group">
-            <label class="form-label">아이디 / 학번</label>
-            <input type="text" id="login-id" class="input-control" required placeholder="아이디 또는 학번 입력">
+      <div class="auth-shell">
+        <div class="auth-card">
+          <div class="auth-brand">
+            <span class="brand-mark">cm</span>
+            <span style="font-size: 0.84rem; font-weight: 600; color: var(--text-secondary);">영서중학교 수학과</span>
           </div>
 
-          <div class="form-group">
-            <label class="form-label">비밀번호</label>
-            <input type="password" id="login-pw" class="input-control" required placeholder="비밀번호 입력">
-          </div>
+          <h1 class="auth-title">curlymath 로그인</h1>
+          <p class="auth-subtitle">학번과 비밀번호를 입력해 수학 탐구 과제를 시작하세요.</p>
 
-          <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.8rem; margin-top: 0.5rem; font-size: 1rem;">
-            🚀 영서중 수학 LMS 접속하기
-          </button>
-        </form>
+          <div id="login-error-banner" style="display: none; margin-bottom: 14px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--danger-soft); border: 1px solid var(--danger-border); color: var(--danger); font-size: 0.83rem; line-height: 1.45;"></div>
 
-        <div id="signup-section" style="margin-top: 1.25rem; border-top: 1px solid var(--border-card); padding-top: 1rem; text-align: center;">
-          <button type="button" class="btn btn-outline-violet" style="width: 100%; padding: 0.6rem; font-size: 0.85rem;" onclick="App.openSignupModal()">
-            ✨ 신규 학생 회원가입 하기
-          </button>
-        </div>
-      </div>
-
-      <!-- Student Sign-Up Modal -->
-      <div id="signup-modal" class="modal-overlay">
-        <div class="modal-content glass-card">
-          <div class="modal-header">
-            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main);">✨ 신규 학생 회원가입</h3>
-            <button class="close-btn" onclick="App.closeSignupModal()">✕</button>
-          </div>
-          <form id="signup-form" onsubmit="App.handleSignup(event)">
+          <form id="login-form" onsubmit="App.handleLogin(event)">
             <div class="form-group">
-              <label class="form-label">학번 (예: 20328 - 2학년 3반 28번)</label>
-              <input type="text" id="signup-id" class="input-control" required placeholder="숫자 5자리 학번">
+              <label class="form-label" for="login-id">학번 또는 아이디</label>
+              <input type="text" id="login-id" class="input-control" required autocomplete="username" placeholder="예: 20328">
             </div>
 
             <div class="form-group">
-              <label class="form-label">이름 (성명)</label>
-              <input type="text" id="signup-name" class="input-control" required placeholder="학생 이름">
+              <label class="form-label" for="login-pw">비밀번호</label>
+              <input type="password" id="login-pw" class="input-control" required autocomplete="current-password" placeholder="비밀번호 입력">
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-              <div class="form-group">
-                <label class="form-label">학년</label>
-                <select id="signup-grade" class="input-control" required>
-                  <option value="1">1학년</option>
-                  <option value="2" selected>2학년</option>
-                  <option value="3">3학년</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">반 (1~8반)</label>
-                <select id="signup-class" class="input-control" required>
-                  <option value="1">1반</option>
-                  <option value="2">2반</option>
-                  <option value="3" selected>3반</option>
-                  <option value="4">4반</option>
-                  <option value="5">5반</option>
-                  <option value="6">6반</option>
-                  <option value="7">7반</option>
-                  <option value="8">8반</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">비밀번호</label>
-              <input type="password" id="signup-pw" class="input-control" required placeholder="비밀번호 설정">
-            </div>
-
-            <div style="display: flex; gap: 0.8rem; margin-top: 1.5rem;">
-              <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="App.closeSignupModal()">취소</button>
-              <button type="submit" class="btn btn-primary" style="flex: 2;">가입 완료</button>
-            </div>
+            <button type="submit" id="login-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 6px;">
+              로그인
+            </button>
           </form>
+
+          <div class="auth-divider"></div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <span style="font-size: 0.82rem; color: var(--text-secondary);">처음 접속하는 학생인가요?</span>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="App.openSignupModal()">
+              학생 계정 등록
+            </button>
+          </div>
+        </div>
+
+        <!-- Student Sign-Up Modal -->
+        <div id="signup-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="signup-modal-title">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h3 id="signup-modal-title" style="font-size: 1.08rem; font-weight: 700;">신규 학생 계정 등록</h3>
+              <button type="button" class="close-btn" onclick="App.closeSignupModal()" aria-label="닫기">×</button>
+            </div>
+
+            <form id="signup-form" onsubmit="App.handleSignup(event)">
+              <div class="form-group">
+                <label class="form-label" for="signup-id">학번 (5자리 숫자)</label>
+                <input type="text" id="signup-id" class="input-control" inputmode="numeric" required placeholder="예: 20328 (2학년 3반 28번)">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="signup-name">이름</label>
+                <input type="text" id="signup-name" class="input-control" required placeholder="본인 성명 입력">
+              </div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div class="form-group">
+                  <label class="form-label" for="signup-grade">학년</label>
+                  <select id="signup-grade" class="input-control" required>
+                    <option value="1">1학년</option>
+                    <option value="2" selected>2학년</option>
+                    <option value="3">3학년</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="signup-class">반</label>
+                  <select id="signup-class" class="input-control" required>
+                    <option value="1">1반</option>
+                    <option value="2">2반</option>
+                    <option value="3" selected>3반</option>
+                    <option value="4">4반</option>
+                    <option value="5">5반</option>
+                    <option value="6">6반</option>
+                    <option value="7">7반</option>
+                    <option value="8">8반</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="signup-pw">비밀번호 설정</label>
+                <input type="password" id="signup-pw" class="input-control" required placeholder="기억하기 쉬운 비밀번호 입력">
+              </div>
+
+              <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px;">
+                <button type="button" class="btn btn-secondary" onclick="App.closeSignupModal()">취소</button>
+                <button type="submit" class="btn btn-primary">등록 및 시작하기</button>
+              </div>
+            </form>
+          </div>
         </div>
       </div>
     `;
+  },
+
+  showLoginError(msg) {
+    const el = document.getElementById('login-error-banner');
+    if (el) {
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
   },
 
   openSignupModal() {
@@ -391,32 +569,33 @@ const App = {
     const password = document.getElementById('signup-pw').value.trim();
 
     if (!id || !name || !password) {
-      alert('모든 가입 정보를 입력해 주세요.');
+      this.toast('모든 항목을 입력해 주세요.', 'error');
       return;
     }
 
     const newStudent = { id, name, grade, classNum, password };
     await CloudDB.registerStudent(newStudent);
 
-    AppState.demoStudents.unshift(newStudent);
-    AppState.currentUser = { id, name, grade, classNum, role: 'student' };
+    AppState.demoStudents = [newStudent, ...AppState.demoStudents.filter(s => String(s.id) !== id)];
+    this.saveUserSession({ id, name, grade, classNum, role: 'student' });
 
     this.closeSignupModal();
     this.renderAppShell();
-    alert(`🎉 ${name} 학생 환영합니다! 가입 및 로그인이 완료되었습니다.`);
+    this.toast(`${name} 학생 계정이 등록되었습니다.`);
   },
 
   async handleLogin(e) {
     e.preventDefault();
     const inputId = document.getElementById('login-id').value.trim();
     const inputPw = document.getElementById('login-pw').value.trim();
+    const submitBtn = document.getElementById('login-submit-btn');
 
     if (!inputId || !inputPw) {
-      alert('아이디와 비밀번호를 입력해 주세요.');
+      this.showLoginError('학번(아이디)과 비밀번호를 입력해 주세요.');
       return;
     }
 
-    // 1. Teacher Master Account Check (Secure Admin Role)
+    // 1. Teacher Master Account
     if (inputId === 'sjylim' && (inputPw === 'whddbs012' || inputPw === 'whddbs01!')) {
       this.saveUserSession({
         id: 'sjylim',
@@ -427,55 +606,70 @@ const App = {
       return;
     }
 
-    // 2. Initial Student Authentication Check
-    let found = AppState.demoStudents.find(s => String(s.id).trim() === inputId && String(s.password).trim() === inputPw);
-
-    // If not found or freshly updated on another PC, sync latest DB from Google Sheets
-    if (!found) {
-      await this.syncCloudDatabase();
-      found = AppState.demoStudents.find(s => String(s.id).trim() === inputId && String(s.password).trim() === inputPw);
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '확인 중...';
     }
 
-    if (found) {
-      this.saveUserSession({
-        id: found.id,
-        name: found.name,
-        grade: found.grade || '1',
-        classNum: found.classNum || '1',
-        role: 'student'
-      });
-      this.renderAppShell();
-      return;
-    }
+    try {
+      let found = AppState.demoStudents.find(
+        s => String(s.id).trim() === inputId && String(s.password).trim() === inputPw
+      );
 
-    // Check if ID exists but password was wrong
-    const foundById = AppState.demoStudents.find(s => String(s.id).trim() === inputId);
-    if (foundById) {
-      alert(`⚠️ [로그인 실패]\n\n비밀번호가 올바르지 않습니다.\n비밀번호를 잊으신 경우 선생님께 비밀번호 초기화를 요청해 주세요.`);
-      return;
-    }
+      if (!found) {
+        await this.syncCloudDatabase();
+        found = AppState.demoStudents.find(
+          s => String(s.id).trim() === inputId && String(s.password).trim() === inputPw
+        );
+      }
 
-    alert('⚠️ [로그인 실패]\n\n가입되지 않은 학번입니다.\n아래의 [✨ 신규 학생 회원가입 하기] 버튼을 눌러 먼저 가입해 주세요.');
+      if (found) {
+        this.saveUserSession({
+          id: found.id,
+          name: found.name,
+          grade: found.grade || '1',
+          classNum: found.classNum || '1',
+          role: 'student'
+        });
+        this.renderAppShell();
+        return;
+      }
+
+      const foundById = AppState.demoStudents.find(s => String(s.id).trim() === inputId);
+      if (foundById) {
+        this.showLoginError('비밀번호가 일치하지 않습니다. 분실 시 담당 선생님께 초기화를 요청해 주세요.');
+      } else {
+        this.showLoginError('등록되지 않은 학번입니다. 아래 [학생 계정 등록] 버튼으로 먼저 가입해 주세요.');
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '로그인';
+      }
+    }
   },
 
   toggleUserRole() {
     if (!AppState.currentUser) return;
-
-    // Only authenticated teachers can toggle/preview student mode
     if (AppState.currentUser.role !== 'teacher' && !AppState.currentUser.isRealTeacher) {
-      console.warn('Unauthorized role switch attempt.');
       return;
     }
+
+    document.body.classList.remove('immersive-open');
 
     if (AppState.currentUser.role === 'teacher') {
       AppState.currentUser = {
         id: '20328',
-        name: '홍길동 (학생 모드 미리보기)',
+        name: '홍길동',
         grade: '2',
         classNum: '3',
         role: 'student',
         isRealTeacher: true
       };
+      if (typeof StudentModule !== 'undefined') {
+        StudentModule.activeTab = 'lab';
+        StudentModule.isImmersiveOpen = false;
+      }
     } else if (AppState.currentUser.isRealTeacher) {
       AppState.currentUser = {
         id: 'sjylim',
@@ -485,10 +679,7 @@ const App = {
     }
 
     this.renderAppShell();
-  },
-
-  logout() {
-    AppState.currentUser = null;
-    this.renderAppShell();
   }
 };
+
+window.App = App;

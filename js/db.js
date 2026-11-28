@@ -115,7 +115,14 @@ const CloudDB = {
     // 1. Try Supabase Primary Cloud DB
     if (sb) {
       try {
-        const { data: stData, error: stErr } = await sb.from('students').select('*');
+        const [stRes, sylRes, subRes] = await Promise.all([
+          sb.from('students').select('*'),
+          sb.from('progress_checklist').select('*').order('grade', { ascending: true }).order('period', { ascending: true }),
+          sb.from('activity_submissions').select('*').order('submitted_at', { ascending: false }),
+          this.fetchRegisteredActivities()
+        ]);
+
+        const { data: stData, error: stErr } = stRes;
         if (!stErr && Array.isArray(stData)) {
           const cleaned = stData.map(s => ({
             id: String(s.id || '').trim(),
@@ -130,8 +137,7 @@ const CloudDB = {
 
           this.saveStudentsToLocal(cleaned);
 
-          // Fetch progress checklist
-          const { data: sylData, error: sylErr } = await sb.from('progress_checklist').select('*').order('grade', { ascending: true }).order('period', { ascending: true });
+          const { data: sylData, error: sylErr } = sylRes;
           if (!sylErr && Array.isArray(sylData) && sylData.length > 0) {
             const mappedChecklist = sylData.map(item => ({
               grade: item.grade,
@@ -151,8 +157,7 @@ const CloudDB = {
             }
           }
 
-          // Fetch activity submissions from Supabase Cloud DB
-          const { data: subData, error: subErr } = await sb.from('activity_submissions').select('*').order('submitted_at', { ascending: false });
+          const { data: subData, error: subErr } = subRes;
           if (!subErr && Array.isArray(subData)) {
             const mappedSubmissions = subData.map(sub => ({
               studentId: String(sub.student_id || ''),
@@ -169,10 +174,7 @@ const CloudDB = {
             } catch(e) {}
           }
 
-          // Fetch registered inquiry activities from Supabase Cloud DB
-          await this.fetchRegisteredActivities();
-
-          console.log(`⚡ [Supabase Cloud DB] Loaded ${cleaned.length} students & activities successfully!`);
+          console.log(`⚡ [Supabase Cloud DB] Loaded ${cleaned.length} students & activities in parallel!`);
           return cleaned;
         }
       } catch (err) {

@@ -1,14 +1,17 @@
 /**
- * Teacher Management Module & Inquiry Activities Hub
- * Math LMS - CurlyMath
+ * curlymath — Teacher Workspace Module (Overview, Activity Distribution, Submissions & Roster)
  */
 
 const LOCAL_STORAGE_KEY_ACTIVITIES = 'mathlab_registered_activities';
 
 const TeacherModule = {
   activeTab: 'dashboard',
-  triangleExplorer: null,
   activeActivityId: null,
+  previewActivityId: null,
+  isPreviewBarCollapsed: false,
+  activityGradeFilter: 'all',
+  rosterGradeFilter: 'all',
+  rosterSearchQuery: '',
 
   getActivities() {
     try {
@@ -16,37 +19,49 @@ const TeacherModule = {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // 기존 REDBOOK 하드코딩 데이터 자동 정리
-          const cleanList = parsed.filter(a => !a.id.startsWith('REDBOOK-'));
-          return cleanList;
+          return parsed.filter(a => !String(a.id || '').startsWith('REDBOOK-'));
         }
       }
-    } catch(e) {}
-
+    } catch (e) {}
     return [];
   },
 
   saveActivities(list) {
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
-    } catch(e) {}
+    } catch (e) {}
+  },
+
+  cleanDesc(desc) {
+    const raw = String(desc || '').trim();
+    if (!raw || raw.includes('Git에 커밋') || raw.includes('math-app 프로젝트에서 개발')) {
+      return '대화형 도형·그래프 조작 및 교과서 단계별 확인 문항 모듈';
+    }
+    return raw;
   },
 
   init() {
     this.bindTabEvents();
-    if (this.activeTab === 'builder') {
-      setTimeout(() => this.initTriangleExplorer(), 50);
-    }
   },
 
   bindTabEvents() {
+    if (this._tabEventsBound) return;
+    this._tabEventsBound = true;
+
     document.addEventListener('click', (e) => {
       const tabBtn = e.target.closest('.teacher-tab-btn');
-      if (tabBtn) {
-        const targetTab = tabBtn.dataset.tab;
-        this.switchTab(targetTab);
+      if (tabBtn && tabBtn.dataset.tab) {
+        this.switchTab(tabBtn.dataset.tab);
       }
     });
+  },
+
+  renderActiveTabView() {
+    if (this.activeTab === 'progress-tracker') return ProgressModule.renderView();
+    if (this.activeTab === 'archive-seteuk') return ArchiveModule.renderView();
+    if (this.activeTab === 'builder') return this.renderActivityBuilder();
+    if (this.activeTab === 'analytics') return this.renderAnalytics();
+    return this.renderDashboard();
   },
 
   switchTab(tabName) {
@@ -55,337 +70,329 @@ const TeacherModule = {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
 
-    const sidebar = document.querySelector('.sidebar');
-    if (sidebar) sidebar.classList.remove('mobile-open');
+    if (typeof App !== 'undefined' && App.closeMobileSidebar) {
+      App.closeMobileSidebar();
+    }
 
     const contentArea = document.getElementById('teacher-main-view');
     if (!contentArea) return;
+    contentArea.innerHTML = this.renderActiveTabView();
+  },
 
-    if (tabName === 'dashboard') {
-      contentArea.innerHTML = this.renderDashboard();
-    } else if (tabName === 'progress-tracker') {
-      contentArea.innerHTML = ProgressModule.renderView();
-    } else if (tabName === 'archive-seteuk') {
-      contentArea.innerHTML = ArchiveModule.renderView();
-    } else if (tabName === 'builder') {
-      contentArea.innerHTML = this.renderActivityBuilder();
-      setTimeout(() => this.initTriangleExplorer(), 50);
-    } else if (tabName === 'analytics') {
-      contentArea.innerHTML = this.renderAnalytics();
+  computeSyllabusSummary(grade = 2) {
+    if (typeof ProgressModule === 'undefined') return { avgPct: 0, totalPeriods: 0 };
+    ProgressModule.initSyllabusData();
+    const syl = ProgressModule.syllabusData[grade] || [];
+    const totalPeriods = syl.length || 1;
+    const totalClasses = grade === 3 ? 6 : 8;
+    let sumPct = 0;
+
+    for (let c = 1; c <= totalClasses; c++) {
+      const checked = (ProgressModule.checklistData[grade] && ProgressModule.checklistData[grade][c]) || [];
+      sumPct += (checked.length / totalPeriods) * 100;
     }
+    return {
+      avgPct: Math.round(sumPct / totalClasses),
+      totalPeriods: syl.length
+    };
   },
 
-  // 1. Dashboard View HTML
+  // 1. Live Teacher Overview (Zero Hardcoded Dummy Numbers)
   renderDashboard() {
-    const totalStudents = AppState.demoStudents.length;
-
-    return `
-      <div style="width: 100%;">
-        <!-- Metrics Grid -->
-        <div class="metrics-grid">
-          <div class="glass-card metric-card hover-lift">
-            <span class="metric-label">담당 수업 학급</span>
-            <div class="metric-value-row">
-              <span class="metric-value">22<span style="font-size: 1.2rem;">개 반</span></span>
-              <span class="metric-badge violet">1~2학년 (1~8반), 3학년 (1~6반)</span>
-            </div>
-          </div>
-
-          <div class="glass-card metric-card hover-lift">
-            <span class="metric-label">회원가입 학생 수</span>
-            <div class="metric-value-row">
-              <span class="metric-value">${totalStudents}<span style="font-size: 1.2rem;">명</span></span>
-              <span class="metric-badge positive">실시간 가입 반영 중</span>
-            </div>
-          </div>
-
-          <div class="glass-card metric-card hover-lift">
-            <span class="metric-label">전체 수업 진행률</span>
-            <div class="metric-value-row">
-              <span class="metric-value">62.8<span style="font-size: 1.2rem;">%</span></span>
-              <span class="metric-badge positive">정상 진도 순항 중</span>
-            </div>
-          </div>
-
-          <div class="glass-card metric-card hover-lift">
-            <span class="metric-label">생성된 AI 세특 개수</span>
-            <div class="metric-value-row">
-              <span class="metric-value">142<span style="font-size: 1.2rem;">건</span></span>
-              <span class="metric-badge violet">나이스 입력 완료</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quick Action Cards Grid -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; width: 100%;">
-          <div class="glass-card hover-lift" style="background: rgba(99, 102, 241, 0.05); border-color: var(--border-violet); display: flex; flex-direction: column; justify-content: space-between;">
-            <div>
-              <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--violet-bright);">
-                📚 수업 진도 기록부
-              </h3>
-              <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem; line-height: 1.5;">
-                1~3학년 1~8반 학반별 진도 단원, 진도율(%), 수업 과제 및 교사 메모를 기록하고 구글 시트 <code>수업진도</code> 탭과 실시간 동기화합니다.
-              </p>
-            </div>
-            <div style="margin-top: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-              <div>
-                <span style="font-size: 0.75rem; color: var(--text-dim);">마스터 DB</span>
-                <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-main);">교육과정 48개 단원</div>
-              </div>
-              <button class="btn btn-primary teacher-tab-btn" data-tab="progress-tracker">
-                ▶️ 진도 입력하기
-              </button>
-            </div>
-          </div>
-
-          <div class="glass-card hover-lift" style="background: rgba(5, 150, 105, 0.05); border-color: rgba(5, 150, 105, 0.3); display: flex; flex-direction: column; justify-content: space-between;">
-            <div>
-              <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--accent-emerald);">
-                📜 학생 기록 및 세특 생성
-              </h3>
-              <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem; line-height: 1.5;">
-                수업 참여도, 질문 수준, 탐구 과제 제출 이력을 통합 아카이빙하고 AI 기반으로 세부능력 및 특기사항(세특)을 자동 작성합니다.
-              </p>
-            </div>
-            <div style="margin-top: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-              <div>
-                <span style="font-size: 0.75rem; color: var(--text-dim);">자동 생성</span>
-                <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-main);">나이스 서식 호환</div>
-              </div>
-              <button class="btn btn-primary teacher-tab-btn" data-tab="archive-seteuk" style="background: linear-gradient(135deg, var(--accent-emerald), #047857);">
-                ▶️ 세특 생성하기
-              </button>
-            </div>
-          </div>
-
-          <div class="glass-card hover-lift" style="background: rgba(2, 132, 199, 0.05); border-color: rgba(2, 132, 199, 0.3); display: flex; flex-direction: column; justify-content: space-between;">
-            <div>
-              <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--accent-cyan);">
-                📐 탐구 활동 센터
-              </h3>
-              <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem; line-height: 1.5;">
-                Git 리포지토리에 커밋·푸시된 수학 탐구 모듈을 연결하여 학생들에게 실습 활동을 배포합니다.
-              </p>
-            </div>
-            <div style="margin-top: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
-              <div>
-                <span style="font-size: 0.75rem; color: var(--text-dim);">참여 코드</span>
-                <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-main);">🔑 YS-2088</div>
-              </div>
-              <button class="btn btn-primary teacher-tab-btn" data-tab="builder">
-                ▶️ 탐구 활동 시작
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  },
-
-  showStudentDetail(studentId) {
-    const student = AppState.demoStudents.find(s => String(s.id) === String(studentId));
-    if (!student) return;
-
-    alert(`[학생 정보 및 답안]\n학생명: ${student.name}\n학번: ${student.id}\n소속: ${student.grade || '1'}학년 ${student.classNum || '1'}반\n상태: ${student.status === 'submitted' ? '제출 완료' : '진행 중'}\n점수: ${student.score}점\n제출 수식: f(x) = x^2 - 2`);
-  },
-
-  // 2. Inquiry Activities View & Embed Catalog Hub (📐 탐구 활동)
-  renderActivityBuilder() {
+    const students = AppState.demoStudents || [];
     const activities = this.getActivities();
-    const activeAct = activities.find(a => a.id === this.activeActivityId) || activities[0] || null;
+    const submissions = (typeof CloudDB !== 'undefined' && CloudDB.getSubmissionsFromLocal)
+      ? CloudDB.getSubmissionsFromLocal()
+      : [];
 
-    const catalogCardsHtml = activities.map(act => {
-      const isSelected = activeAct && act.id === activeAct.id;
-      return `
-        <div class="glass-card hover-lift" style="padding: 1.1rem; border-color: ${isSelected ? 'var(--violet-bright)' : 'var(--border-card)'}; background: ${isSelected ? 'rgba(99, 102, 241, 0.06)' : '#ffffff'}; display: flex; flex-direction: column; justify-content: space-between;">
-          <div>
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.4rem;">
-              <span style="font-size: 0.75rem; font-weight: 700; color: var(--primary-violet); background: rgba(99, 102, 241, 0.1); padding: 2px 8px; border-radius: 10px;">
-                ${act.grade || '전체학년'}
-              </span>
-              ${isSelected ? '<span style="font-size: 0.75rem; font-weight: 700; color: var(--accent-emerald); background: rgba(5, 150, 105, 0.12); padding: 2px 8px; border-radius: 10px;">▶️ 실행 중</span>' : ''}
-            </div>
-            <h4 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.4rem;">
-              ${act.title}
-            </h4>
-            <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; margin-bottom: 0.8rem;">
-              ${act.desc}
-            </p>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-card); padding-top: 0.6rem; margin-top: 0.4rem;">
-            <div style="display: flex; gap: 0.4rem; align-items: center;">
-              <span style="font-size: 0.7rem; color: var(--text-dim);">📐 탐구 모듈</span>
-              <button class="btn btn-sm" style="padding: 0.2rem 0.5rem; font-size: 0.7rem; background: rgba(239, 68, 68, 0.08); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px; cursor: pointer;" onclick="TeacherModule.deleteActivity('${act.id}')">
-                🗑️ 삭제
-              </button>
-            </div>
-            <button class="btn btn-sm ${isSelected ? 'btn-primary' : 'btn-outline-violet'}" style="padding: 0.4rem 0.9rem; font-size: 0.8rem;" onclick="TeacherModule.selectActivity('${act.id}')">
-              ${isSelected ? '실행 중' : '▶️ 선택'}
-            </button>
-          </div>
-        </div>
-      `;
-    }).join('');
+    const g1Count = students.filter(s => String(s.grade) === '1').length;
+    const g2Count = students.filter(s => String(s.grade) === '2').length;
+    const g3Count = students.filter(s => String(s.grade) === '3').length;
 
-    const emptyStateHtml = `
-      <div class="glass-card" style="padding: 3rem 2rem; text-align: center; border: 2px dashed var(--border-card); background: rgba(99, 102, 241, 0.02);">
-        <div style="font-size: 3rem; margin-bottom: 1rem;">📭</div>
-        <h3 style="font-size: 1.2rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.5rem;">등록된 탐구 활동이 없습니다</h3>
-        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem; line-height: 1.6;">
-          위쪽의 <strong style="color: var(--violet-bright);">➕ 신규 탐구활동 모듈 등록</strong> 버튼을 눌러<br>
-          탐구 활동 모듈 URL을 입력하면 학생들에게 탐구 활동이 노출됩니다.
-        </p>
-      </div>
-    `;
-
-    const workspaceHtml = activeAct ? `
-        <div class="glass-card embed-workspace-container" id="teacher-workspace-card" style="margin-bottom: 2rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.8rem;">
-            <div>
-              <span class="status-indicator live"><span class="dot"></span> 🖱️ 선택된 탐구 활동 실시간 실행 공간</span>
-              <h3 style="font-size: 1.3rem; font-weight: 800; margin-top: 0.3rem;" id="active-activity-title">
-                ${activeAct.title}
-              </h3>
-            </div>
-            <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center;">
-              <button class="btn btn-primary" onclick="TeacherModule.toggleFullscreenEmbed()" style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); font-weight: 700;">
-                ⤢ 큰 화면 모드 (전체 화면)
-              </button>
-            </div>
-          </div>
-          <div id="embed-app-container" style="background: #f8fafc; border: 1px solid var(--border-card); border-radius: var(--radius-md); padding: 0.75rem; min-height: 600px; display: flex; flex-direction: column; justify-content: center;">
-            <iframe src="${activeAct.url || ''}" style="width: 100%; height: 760px; border: none; border-radius: var(--radius-sm);" title="${activeAct.title}"></iframe>
-          </div>
-        </div>
-
-        <div class="glass-card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-            <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--accent-emerald);">
-              📝 탐구 실습 결과 제출 및 클라우드 DB 저장
-            </h3>
-            <span style="font-size: 0.75rem; background: rgba(5, 150, 105, 0.12); color: var(--accent-emerald); padding: 2px 8px; border-radius: 10px; font-weight: 700;">
-              Supabase 클라우드 DB 실시간 연동
-            </span>
-          </div>
-          <form onsubmit="TeacherModule.handleSubmitActivityResult(event)" style="display: flex; flex-direction: column; gap: 1rem;">
-            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.8rem;">
-              <div class="form-group">
-                <label class="form-label">학번</label>
-                <input type="text" id="act-student-id" class="input-control" value="${AppState.currentUser && AppState.currentUser.role !== 'teacher' ? AppState.currentUser.id : ''}" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label">학생 성명</label>
-                <input type="text" id="act-student-name" class="input-control" value="${AppState.currentUser && AppState.currentUser.role !== 'teacher' ? AppState.currentUser.name : ''}" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label">소속 학급</label>
-                <input type="text" id="act-student-class" class="input-control" value="" readonly style="background: #f1f5f9;">
-              </div>
-            </div>
-            <div class="form-group">
-              <label class="form-label">탐구 결과 및 작성 수식 메모</label>
-              <textarea id="act-answer-text" class="input-control" rows="3" required placeholder="탐구 실습 후 발견한 수학적 개념 및 작성한 수식을 정리해 보세요."></textarea>
-            </div>
-            <div style="display: flex; justify-content: flex-end;">
-              <button type="submit" id="act-submit-btn" class="btn btn-primary" style="padding: 0.7rem 1.25rem;">
-                🚀 탐구 결과 제출 및 클라우드 DB 저장
-              </button>
-            </div>
-          </form>
-        </div>
-    ` : '';
+    const g2Progress = this.computeSyllabusSummary(2);
+    const recentSubs = submissions.slice(0, 6);
 
     return `
       <div>
-        <!-- Header -->
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+        <div class="page-header">
           <div>
-            <div style="display: flex; align-items: center; gap: 0.6rem;">
-              <span class="role-pill teacher" style="font-size: 0.75rem; background: rgba(99, 102, 241, 0.12); color: var(--violet-bright);">
-                🏫 수학과
-              </span>
-              <h2 style="font-size: 1.6rem; font-weight: 800;">📐 탐구 활동: 등록 & 실행 센터</h2>
-            </div>
-            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.3rem;">
-              Git에 커밋·푸시된 수학 탐구 모듈 URL을 등록하여 학년별로 학생에게 탐구 활동을 배포합니다. | 현재 등록: <strong style="color: var(--violet-bright);">${activities.length}개</strong>
-            </p>
+            <div class="page-eyebrow">영서중학교 수학과 · 임종윤 교사</div>
+            <h1 class="page-title">수업 현황</h1>
+            <p class="page-desc">실시간 클라우드 DB에 연동된 학생 가입, 단원 진도, 탐구 과제 제출 현황입니다.</p>
           </div>
-
-          <div style="display: flex; gap: 0.8rem; flex-wrap: wrap; align-items: center;">
-            <button class="btn btn-primary" onclick="TeacherModule.toggleEmbedForm()" style="font-weight: 800; padding: 0.6rem 1.1rem; border-radius: 10px;">
-              ➕ 신규 탐구활동 모듈 등록
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary teacher-tab-btn" data-tab="progress-tracker">
+              ${Icons.checklist}
+              <span>진도 체크리스트</span>
+            </button>
+            <button type="button" class="btn btn-primary teacher-tab-btn" data-tab="builder">
+              ${Icons.plus}
+              <span>탐구 과제 배포</span>
             </button>
           </div>
         </div>
 
-        <!-- Registration Form -->
-        <div id="activity-embed-form-container" class="glass-card" style="margin-bottom: 2rem; display: none;">
-          <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--violet-bright); margin-bottom: 1rem;">
-            🔗 신규 수학 탐구활동 모듈 등록하기
-          </h3>
-          <form onsubmit="TeacherModule.handleRegisterEmbeddedActivity(event)" style="display: flex; flex-direction: column; gap: 1rem;">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-              <div class="form-group">
-                <label class="form-label">탐구 활동 제목</label>
-                <input type="text" id="embed-title-input" class="input-control" required placeholder="예: [2학년] 피타고라스 정리 가상 실습">
+        <!-- Live Stat Strip -->
+        <div class="stat-strip">
+          <div class="stat-cell">
+            <span class="stat-label">등록 학생 수</span>
+            <div>
+              <span class="stat-value">${students.length}</span><span class="stat-unit">명</span>
+            </div>
+            <span class="stat-sub tabular-nums">1학년 ${g1Count} · 2학년 ${g2Count} · 3학년 ${g3Count}</span>
+          </div>
+
+          <div class="stat-cell">
+            <span class="stat-label">배포 중인 탐구 과제</span>
+            <div>
+              <span class="stat-value">${activities.length}</span><span class="stat-unit">개</span>
+            </div>
+            <span class="stat-sub">학생 런처 실시간 노출</span>
+          </div>
+
+          <div class="stat-cell">
+            <span class="stat-label">누적 과제 제출</span>
+            <div>
+              <span class="stat-value">${submissions.length >= 1000 ? '1,000+' : submissions.length.toLocaleString('ko-KR')}</span><span class="stat-unit">건</span>
+            </div>
+            <span class="stat-sub">Supabase 자동 수집</span>
+          </div>
+
+          <div class="stat-cell">
+            <span class="stat-label">2학년 평균 진도율</span>
+            <div>
+              <span class="stat-value">${g2Progress.avgPct}</span><span class="stat-unit">%</span>
+            </div>
+            <span class="stat-sub tabular-nums">1~8반 기준 (${g2Progress.totalPeriods}차시)</span>
+          </div>
+        </div>
+
+        <!-- Two-Column Practical Split -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; align-items: start;">
+          <!-- Left: Recent Student Submissions -->
+          <div class="surface-card" style="padding: 0; overflow: hidden;">
+            <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center;">
+              <strong style="font-size: 0.95rem;">최근 제출된 탐구 기록</strong>
+              <button type="button" class="btn btn-sm btn-ghost teacher-tab-btn" data-tab="analytics">
+                전체 보기 ${Icons.arrowRight}
+              </button>
+            </div>
+
+            ${recentSubs.length === 0 ? `
+              <div style="padding: 36px 20px; text-align: center; color: var(--text-tertiary); font-size: 0.85rem;">
+                아직 수집된 학생 제출 내역이 없습니다.
               </div>
+            ` : `
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>학생</th>
+                      <th>과제명</th>
+                      <th style="text-align: right;">성취도</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${recentSubs.map(sub => `
+                      <tr>
+                        <td style="white-space: nowrap;">
+                          <strong style="font-weight: 600;">${App.escapeHtml(sub.studentName)}</strong>
+                          <span class="tabular-nums" style="font-size: 0.76rem; color: var(--text-tertiary); margin-left: 4px;">${App.escapeHtml(sub.studentId)}</span>
+                        </td>
+                        <td style="max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary);">
+                          ${App.escapeHtml(sub.activityTitle)}
+                        </td>
+                        <td class="tabular-nums" style="text-align: right;">
+                          <span class="badge badge-success">${Number(sub.score) || 100}점</span>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+
+          <!-- Right: Active Deployed Modules -->
+          <div class="surface-card" style="padding: 0; overflow: hidden;">
+            <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center;">
+              <strong style="font-size: 0.95rem;">배포 중인 탐구 과제</strong>
+              <button type="button" class="btn btn-sm btn-ghost teacher-tab-btn" data-tab="builder">
+                관리하기 ${Icons.arrowRight}
+              </button>
+            </div>
+
+            ${activities.length === 0 ? `
+              <div style="padding: 36px 20px; text-align: center; color: var(--text-tertiary); font-size: 0.85rem;">
+                등록된 탐구 과제가 없습니다. [탐구 과제 배포] 메뉴에서 URL을 등록하세요.
+              </div>
+            ` : `
+              <div style="display: flex; flex-direction: column;">
+                ${activities.map((act, idx) => `
+                  <div style="padding: 14px 20px; ${idx < activities.length - 1 ? 'border-bottom: 1px solid var(--border-subtle);' : ''} display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                    <div style="min-width: 0;">
+                      <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
+                        <span class="badge badge-neutral">${App.escapeHtml(act.grade || '공통')}</span>
+                      </div>
+                      <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        ${App.escapeHtml(act.title)}
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="TeacherModule.openPreviewActivity('${App.escapeHtml(act.id)}')">
+                      실행 미리보기
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  // 2. Inquiry Activity Distribution & Full-Viewport Preview
+  setActivityGradeFilter(grade) {
+    this.activityGradeFilter = grade;
+    const contentArea = document.getElementById('teacher-main-view');
+    if (contentArea) contentArea.innerHTML = this.renderActivityBuilder();
+  },
+
+  renderActivityBuilder() {
+    const allActivities = this.getActivities();
+    const filtered = this.activityGradeFilter === 'all'
+      ? allActivities
+      : allActivities.filter(a => {
+          const tg = String(a.targetGrade || '');
+          if (tg === this.activityGradeFilter) return true;
+          if (a.grade && a.grade.includes(this.activityGradeFilter + '학년')) return true;
+          return false;
+        });
+
+    return `
+      <div>
+        <div class="page-header">
+          <div>
+            <div class="page-eyebrow">학생 런처 연동</div>
+            <h1 class="page-title">탐구 과제 배포</h1>
+            <p class="page-desc">단원별 수학 웹앱 URL을 등록하면 해당 학년 학생들의 과제 목록에 즉시 배포됩니다.</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="TeacherModule.toggleEmbedForm()">
+            ${Icons.plus}
+            <span>새 탐구 과제 등록</span>
+          </button>
+        </div>
+
+        <!-- Collapsible Registration Form -->
+        <div id="activity-embed-form-container" class="surface-card" style="margin-bottom: 20px; display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <strong style="font-size: 0.98rem;">신규 탐구 과제 등록</strong>
+            <button type="button" class="close-btn" onclick="TeacherModule.toggleEmbedForm()" aria-label="닫기">×</button>
+          </div>
+
+          <form onsubmit="TeacherModule.handleRegisterEmbeddedActivity(event)">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
               <div class="form-group">
-                <label class="form-label" style="font-weight: 700;">노출 대상 학년 선택</label>
-                <select id="embed-grade-select" class="input-control" style="font-weight: 700; color: #3730a3;">
-                  <option value="1">🌱 1학년 전용</option>
-                  <option value="2" selected>🌿 2학년 전용</option>
-                  <option value="3">🌳 3학년 전용</option>
-                  <option value="all">🏫 전체 학년 공통</option>
+                <label class="form-label" for="embed-title-input">과제 제목</label>
+                <input type="text" id="embed-title-input" class="input-control" required placeholder="예: [2학년] 삼각형의 성질">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="embed-grade-select">배포 대상 학년</label>
+                <select id="embed-grade-select" class="input-control">
+                  <option value="1">1학년 전용</option>
+                  <option value="2" selected>2학년 전용</option>
+                  <option value="3">3학년 전용</option>
+                  <option value="all">전체 학년 공통</option>
                 </select>
               </div>
             </div>
 
             <div class="form-group">
-              <label class="form-label" style="color: var(--violet-bright); font-weight: 700;">
-                🌐 탐구 활동 모듈 URL 주소
-              </label>
-              <input type="url" id="embed-url-input" class="input-control" required placeholder="탐구 활동 모듈 URL 주소를 입력하세요">
+              <label class="form-label" for="embed-url-input">웹앱 URL 주소</label>
+              <input type="url" id="embed-url-input" class="input-control" required placeholder="https://sjylim0829-commits.github.io/redbook-math-app/...">
             </div>
 
             <div class="form-group">
-              <label class="form-label">탐구 활동 설명 (선택)</label>
-              <textarea id="embed-desc-input" class="input-control" rows="2" placeholder="학생들이 실습 시 참고할 문제 설명 및 수식 안내를 입력하세요."></textarea>
+              <label class="form-label" for="embed-desc-input">학생 안내 문구 (선택)</label>
+              <input type="text" id="embed-desc-input" class="input-control" placeholder="예: 도형을 직접 드래그하여 합동 조건을 확인하고 단계별 빈칸을 채워 보세요.">
             </div>
 
-            <div style="display: flex; justify-content: flex-end; gap: 0.6rem;">
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
               <button type="button" class="btn btn-secondary" onclick="TeacherModule.toggleEmbedForm()">취소</button>
-              <button type="submit" class="btn btn-primary" style="font-weight: 800;">🚀 탐구 활동 등록하기</button>
+              <button type="submit" class="btn btn-primary">과제 배포하기</button>
             </div>
           </form>
         </div>
 
-        <!-- Catalog List -->
-        <div style="margin-bottom: 2rem;">
-          <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.8rem;">
-            📚 등록된 탐구 활동 목록 ${activities.length > 0 ? '(카드 선택 시 아래에서 실행)' : ''}
-          </h3>
-          ${activities.length > 0 ? `
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem;">
-              ${catalogCardsHtml}
-            </div>
-          ` : emptyStateHtml}
+        <!-- Filter Bar -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="grade-tab-btn ${this.activityGradeFilter === 'all' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('all')">
+              전체 (${allActivities.length})
+            </button>
+            <button type="button" class="grade-tab-btn ${this.activityGradeFilter === '1' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('1')">
+              1학년
+            </button>
+            <button type="button" class="grade-tab-btn ${this.activityGradeFilter === '2' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('2')">
+              2학년
+            </button>
+            <button type="button" class="grade-tab-btn ${this.activityGradeFilter === '3' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('3')">
+              3학년
+            </button>
+          </div>
+          <span style="font-size: 0.8rem; color: var(--text-tertiary);">
+            [전체 화면 실행]을 누르면 전자칠판·태블릿 전체 크기로 열립니다.
+          </span>
         </div>
 
-        ${workspaceHtml}
+        ${filtered.length === 0 ? `
+          <div class="empty-state">
+            <div class="empty-state-title">해당 조건에 등록된 탐구 과제가 없습니다</div>
+            <p class="empty-state-desc">상단의 [새 탐구 과제 등록] 버튼으로 단원 웹앱 URL을 추가해 주세요.</p>
+          </div>
+        ` : `
+          <div class="activity-grid">
+            ${filtered.map(act => {
+              const teacherEmbedUrl = act.url ? App.buildEmbedUrl(act.url, AppState.currentUser) : '';
+              return `
+                <div class="surface-card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 16px;">
+                  <div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
+                      <span class="badge badge-accent">${App.escapeHtml(act.grade || '공통')}</span>
+                      <button type="button" class="btn btn-sm btn-danger-soft" onclick="TeacherModule.deleteActivity('${App.escapeHtml(act.id)}')" title="과제 삭제">
+                        ${Icons.trash}
+                        <span>삭제</span>
+                      </button>
+                    </div>
+                    <h3 style="font-size: 1.04rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">
+                      ${App.escapeHtml(act.title)}
+                    </h3>
+                    <p style="font-size: 0.84rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 8px;">
+                      ${App.escapeHtml(this.cleanDesc(act.desc))}
+                    </p>
+                    <div style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                      ${App.escapeHtml(act.url || '')}
+                    </div>
+                  </div>
+
+                  <div style="display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-subtle);">
+                    <button type="button" class="btn btn-sm btn-primary" style="flex: 1;" onclick="TeacherModule.openPreviewActivity('${App.escapeHtml(act.id)}')">
+                      전체 화면 실행
+                    </button>
+                    ${teacherEmbedUrl ? `
+                      <a class="btn btn-sm btn-secondary" href="${App.escapeHtml(teacherEmbedUrl)}" target="_blank" rel="noopener">
+                        새 탭 ${Icons.external}
+                      </a>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
       </div>
     `;
-  },
-
-
-  selectActivity(actId) {
-    this.activeActivityId = actId;
-    const mainView = document.getElementById('teacher-main-view');
-    if (mainView) {
-      mainView.innerHTML = this.renderActivityBuilder();
-      if (actId === 'act-1') {
-        setTimeout(() => this.initTriangleExplorer(), 50);
-      }
-    }
   },
 
   toggleEmbedForm() {
@@ -400,10 +407,11 @@ const TeacherModule = {
     const title = document.getElementById('embed-title-input').value.trim();
     const targetGrade = document.getElementById('embed-grade-select').value;
     const url = document.getElementById('embed-url-input').value.trim();
-    const desc = document.getElementById('embed-desc-input').value.trim() || 'Git에 커밋·푸시되어 연동된 수학 탐구 활동 모듈입니다.';
+    const descInput = document.getElementById('embed-desc-input').value.trim();
+    const desc = descInput || '캔버스 도형·그래프를 직접 조작하며 교과서 단계별 확인 문항을 해결합니다.';
 
     if (!title || !url) {
-      alert('활동 제목과 탐구 활동 모듈 URL을 입력해 주세요.');
+      App.toast('과제 제목과 웹앱 URL을 입력해 주세요.', 'error');
       return;
     }
 
@@ -413,7 +421,6 @@ const TeacherModule = {
     else if (targetGrade === '3') gradeLabel = '3학년전용';
 
     const activities = this.getActivities();
-    // Unique timestamp + random ID to guarantee no ID collisions or overwriting
     const newId = 'act-' + Date.now() + '-' + Math.floor(Math.random() * 10000);
     const newAct = {
       id: newId,
@@ -433,27 +440,19 @@ const TeacherModule = {
       CloudDB.registerActivity(newAct);
     }
 
-    this.toggleEmbedForm();
     const mainView = document.getElementById('teacher-main-view');
     if (mainView) {
       mainView.innerHTML = this.renderActivityBuilder();
     }
-
-    alert(`🎉 [신규 탐구 활동 등록 완료!]\n\n제목: ${title}\n\n등록된 탐구 활동 목록 카드에 추가되었으며 자동으로 선택되어 실행되었습니다.`);
-  },
-
-  reloadInteractiveApp() {
-    const mainView = document.getElementById('teacher-main-view');
-    if (mainView) {
-      mainView.innerHTML = this.renderActivityBuilder();
-    }
+    App.toast(`'${title}' 과제가 등록되었습니다.`);
   },
 
   deleteActivity(actId) {
-    if (!confirm('정말 이 탐구 활동을 삭제하시겠습니까?\n삭제 후 복구할 수 없습니다.')) return;
+    if (!confirm('이 탐구 과제를 목록에서 삭제하시겠습니까?')) return;
     const activities = this.getActivities();
     const updated = activities.filter(a => a.id !== actId);
     this.saveActivities(updated);
+
     if (this.activeActivityId === actId) {
       this.activeActivityId = updated.length > 0 ? updated[0].id : null;
     }
@@ -466,253 +465,274 @@ const TeacherModule = {
     if (mainView) {
       mainView.innerHTML = this.renderActivityBuilder();
     }
-    alert('🗑️ 탐구 활동이 삭제되었습니다.');
+    App.toast('탐구 과제가 삭제되었습니다.');
   },
 
-  toggleFullscreenEmbed() {
-    const appContainer = document.getElementById('embed-app-container');
-    if (appContainer) {
-      if (document.fullscreenElement) {
-        document.exitFullscreen();
-      } else {
-        appContainer.requestFullscreen().catch(err => {
-          alert('전체 화면 모드를 지원하지 않는 브라우저입니다.');
-        });
-      }
-    }
+  openPreviewActivity(actId) {
+    this.previewActivityId = actId;
+    this.isPreviewBarCollapsed = false;
+    this.renderTeacherPreviewOverlay();
   },
 
-  initTriangleExplorer() {
-    const canvas = document.getElementById('builder-interactive-grapher');
-    if (canvas) {
-      this.triangleExplorer = new RightTriangleCongruenceExplorer(canvas, {
-        mode: 'RHA',
-        onSnap: (mode) => {
-          const area = document.getElementById('act-answer-text');
-          if (area) {
-            if (mode === 'RHA') {
-              area.value = `[RHA 합동 검증] 빗변의 길이(H=10cm)와 한 예각의 크기(A=37°)가 일치하여 두 직각삼각형을 통째로 포개었을 때 완전히 겹쳐집니다. (△ABC ≡ △DEF)`;
-            } else {
-              area.value = `[RHS 합동 검증] 빗변의 길이(H=10cm)와 다른 한 변의 길이(S=6cm)가 일치하여 두 직각삼각형을 통째로 포개었을 때 완전히 겹쳐집니다. (△ABC ≡ △DEF)`;
-            }
-          }
-        }
-      });
-    }
+  closePreviewActivity() {
+    this.previewActivityId = null;
+    document.body.classList.remove('immersive-open');
+    const root = document.getElementById('immersive-root');
+    if (root) root.innerHTML = '';
   },
 
-  setTriangleMode(mode) {
-    if (this.triangleExplorer) {
-      this.triangleExplorer.setMode(mode);
-    }
+  togglePreviewBar() {
+    this.isPreviewBarCollapsed = !this.isPreviewBarCollapsed;
+    const stage = document.getElementById('teacher-immersive-stage');
+    if (stage) stage.classList.toggle('bar-collapsed', this.isPreviewBarCollapsed);
   },
 
-  rotateTriangle(angle) {
-    if (this.triangleExplorer) {
-      this.triangleExplorer.setRotation(angle);
-    }
-  },
+  renderTeacherPreviewOverlay() {
+    const root = document.getElementById('immersive-root');
+    if (!root || !this.previewActivityId) return;
 
-  resetTrianglePos() {
-    if (this.triangleExplorer) {
-      this.triangleExplorer.resetPosition();
-    }
-  },
-
-  autoAnimateTriangleOverlay() {
-    if (this.triangleExplorer) {
-      this.triangleExplorer.animateOverlay();
-    }
-  },
-
-  async handleSubmitActivityResult(e) {
-    e.preventDefault();
-    const btn = document.getElementById('act-submit-btn');
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = '⏳ 클라우드 DB 저장 중...';
+    const act = this.getActivities().find(a => a.id === this.previewActivityId);
+    if (!act || !act.url) {
+      this.closePreviewActivity();
+      return;
     }
 
-    try {
-      const studentId = document.getElementById('act-student-id').value.trim();
-      const studentName = document.getElementById('act-student-name').value.trim();
-      const activityTitle = document.getElementById('active-activity-title').innerText.trim();
-      const answerText = document.getElementById('act-answer-text').value.trim();
+    document.body.classList.add('immersive-open');
+    const embedUrl = App.buildEmbedUrl(act.url, AppState.currentUser);
 
-      await CloudDB.saveActivityResult({
-        studentId: studentId,
-        studentName: studentName,
-        grade: '2',
-        classNum: '3',
-        activityTitle: activityTitle,
-        answerText: answerText,
-        score: 100
-      });
+    root.innerHTML = `
+      <section id="teacher-immersive-stage" class="immersive-stage ${this.isPreviewBarCollapsed ? 'bar-collapsed' : ''}">
+        <div class="immersive-floating-pill">
+          <button type="button" class="immersive-pill-action" onclick="TeacherModule.closePreviewActivity()">← 닫기</button>
+          <span style="opacity: 0.35;">|</span>
+          <button type="button" class="immersive-pill-action" onclick="TeacherModule.togglePreviewBar()">상단바</button>
+        </div>
 
-      console.log(`⚡ [Supabase Cloud DB] Silently saved student learning record: ${studentName} (${studentId}) - ${activityTitle}`);
+        <header class="immersive-bar">
+          <div class="immersive-bar-left">
+            <button type="button" class="immersive-back-btn" onclick="TeacherModule.closePreviewActivity()">
+              ${Icons.arrowLeft}
+              <span>워크스페이스 복귀</span>
+            </button>
+            <span class="badge badge-neutral">교사 실행 모드</span>
+            <span class="immersive-title">${App.escapeHtml(act.title)}</span>
+          </div>
+          <div class="immersive-bar-right">
+            <a class="immersive-tool-btn" href="${App.escapeHtml(embedUrl)}" target="_blank" rel="noopener">
+              <span class="hide-xs">새 탭 열기</span>
+              ${Icons.external}
+            </a>
+            <button type="button" class="immersive-tool-btn" onclick="TeacherModule.togglePreviewBar()">
+              ${Icons.minimize}
+              <span class="hide-xs">바 숨김</span>
+            </button>
+          </div>
+        </header>
 
-      if (btn) {
-        btn.innerHTML = '✅ 클라우드 DB 저장 완료!';
-        btn.style.background = 'linear-gradient(135deg, #059669, #10b981)';
-      }
-    } catch (err) {
-      console.warn('[TeacherModule] Activity submission error:', err);
-    } finally {
-      setTimeout(() => {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = '🚀 탐구 결과 제출 및 클라우드 DB 저장';
-          btn.style.background = '';
-        }
-      }, 2000);
+        <div class="immersive-body">
+          <iframe
+            class="immersive-iframe"
+            src="${App.escapeHtml(embedUrl)}"
+            title="${App.escapeHtml(act.title)}"
+            allow="fullscreen; clipboard-write"
+          ></iframe>
+        </div>
+      </section>
+    `;
+  },
+
+  // 3. Submissions & Student Roster
+  setRosterGradeFilter(grade) {
+    this.rosterGradeFilter = grade;
+    const contentArea = document.getElementById('teacher-main-view');
+    if (contentArea) contentArea.innerHTML = this.renderAnalytics();
+  },
+
+  setRosterSearch(q) {
+    this.rosterSearchQuery = q;
+    this.renderRosterAndSubmissionsBodies();
+  },
+
+  getFilteredStudentsAndSubmissions() {
+    const q = (this.rosterSearchQuery || '').trim().toLowerCase();
+    let students = AppState.demoStudents || [];
+    let submissions = (typeof CloudDB !== 'undefined' && CloudDB.getSubmissionsFromLocal)
+      ? CloudDB.getSubmissionsFromLocal()
+      : [];
+
+    if (this.rosterGradeFilter !== 'all') {
+      students = students.filter(s => String(s.grade) === this.rosterGradeFilter);
+      submissions = submissions.filter(s => String(s.grade) === this.rosterGradeFilter);
     }
+
+    if (q) {
+      students = students.filter(s =>
+        String(s.name || '').toLowerCase().includes(q) ||
+        String(s.id || '').includes(q)
+      );
+      submissions = submissions.filter(s =>
+        String(s.studentName || '').toLowerCase().includes(q) ||
+        String(s.studentId || '').includes(q) ||
+        String(s.activityTitle || '').toLowerCase().includes(q)
+      );
+    }
+
+    return { students, submissions };
   },
 
-  showDeploymentModal() {
-    alert(`⚡ [Supabase Cloud DB 실시간 연동 정보]\n\n1. 📊 Supabase 클라우드 데이터베이스:\n   - 프로젝트 URL: https://agcmetuneycqzhvshmoe.supabase.co\n   - 연동 테이블: students (학생명부), progress_checklist (50차시진도표), activity_submissions (탐구활동결과)\n   - 통신 속도: ~0.1초 초고속 실시간 동기화\n\n2. 🔐 보안 및 권한:\n   - RLS (Row Level Security) 정책 및 Anon Public Key 안전 통신 완료`);
+  renderSubmissionsRows(submissions) {
+    if (submissions.length === 0) {
+      return `
+        <tr>
+          <td colspan="5" style="padding: 32px; text-align: center; color: var(--text-tertiary);">
+            조건에 일치하는 제출 기록이 없습니다.
+          </td>
+        </tr>
+      `;
+    }
+    return submissions.map(sub => `
+      <tr>
+        <td class="tabular-nums" style="font-size: 0.78rem; color: var(--text-tertiary); white-space: nowrap;">
+          ${App.escapeHtml(sub.submittedAt || '-')}
+        </td>
+        <td style="white-space: nowrap;">
+          <strong style="font-weight: 600;">${App.escapeHtml(sub.studentName)}</strong>
+          <span class="tabular-nums" style="font-size: 0.76rem; color: var(--text-tertiary); margin-left: 4px;">(${App.escapeHtml(sub.studentId)})</span>
+        </td>
+        <td style="font-weight: 600; color: var(--text-primary);">
+          ${App.escapeHtml(sub.activityTitle)}
+        </td>
+        <td style="max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary);">
+          ${App.escapeHtml(sub.answerText || '-')}
+        </td>
+        <td class="tabular-nums" style="text-align: right;">
+          <span class="badge badge-success">${Number(sub.score) || 100}점</span>
+        </td>
+      </tr>
+    `).join('');
   },
 
-  testMathAppIntegration() {
-    const demoPayload = {
-      type: 'MATH_LMS_SUBMIT',
-      activityTitle: '[math-app 연동 테스트] 삼각비의 활용 높이 측정 실습',
-      answerText: 'tan(30°) = 0.5773 공식을 활용하여 건물 높이 H = 10m * tan(30°) + 1.6m = 7.37m 로 정확히 유도하였습니다.',
-      score: 100,
-      details: { angle: 30, distance: 10, eyeHeight: 1.6, computedHeight: 7.37 }
-    };
-    window.postMessage(demoPayload, '*');
+  renderRosterRows(students) {
+    if (students.length === 0) {
+      return `
+        <tr>
+          <td colspan="5" style="padding: 32px; text-align: center; color: var(--text-tertiary);">
+            조건에 일치하는 등록 학생이 없습니다.
+          </td>
+        </tr>
+      `;
+    }
+    return students.map(s => `
+      <tr>
+        <td class="tabular-nums" style="font-family: var(--font-mono); font-weight: 600;">${App.escapeHtml(s.id)}</td>
+        <td style="font-weight: 600;">${App.escapeHtml(s.name)}</td>
+        <td>${App.escapeHtml(s.grade || '1')}학년 ${App.escapeHtml(s.classNum || '1')}반</td>
+        <td class="tabular-nums" style="font-size: 0.8rem; color: var(--text-tertiary);">${App.escapeHtml(s.createdAt || '-')}</td>
+        <td style="text-align: right; white-space: nowrap;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="ArchiveModule.resetStudentPassword('${App.escapeHtml(s.id)}', '${App.escapeHtml(s.name)}')">
+            ${Icons.key}
+            <span>비밀번호 초기화</span>
+          </button>
+        </td>
+      </tr>
+    `).join('');
   },
 
-  // 3. Student Roster & Analytics & Live Submissions
+  renderRosterAndSubmissionsBodies() {
+    const { students, submissions } = this.getFilteredStudentsAndSubmissions();
+    const subBody = document.getElementById('analytics-submissions-tbody');
+    const rosterBody = document.getElementById('analytics-roster-tbody');
+    const subBadge = document.getElementById('analytics-sub-count');
+    const rosterBadge = document.getElementById('analytics-roster-count');
+
+    if (subBody) subBody.innerHTML = this.renderSubmissionsRows(submissions);
+    if (rosterBody) rosterBody.innerHTML = this.renderRosterRows(students);
+    if (subBadge) subBadge.textContent = `${submissions.length}건`;
+    if (rosterBadge) rosterBadge.textContent = `${students.length}명`;
+  },
+
   renderAnalytics() {
-    const students = AppState.demoStudents;
-    const submissions = typeof CloudDB !== 'undefined' ? CloudDB.getSubmissionsFromLocal() : [];
+    const { students, submissions } = this.getFilteredStudentsAndSubmissions();
 
     return `
       <div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+        <div class="page-header">
           <div>
-            <h2 style="font-size: 1.6rem; font-weight: 800;">📑 학업 이해도 분석 & 통합 탐구 제출 DB</h2>
-            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.3rem;">
-              math-app 연동 탐구 자료 및 영서중학교 수학 교과 전체 학생 학업 제출 이력 실시간 통합
-            </p>
+            <div class="page-eyebrow">클라우드 DB 연동</div>
+            <h1 class="page-title">제출 현황 및 학생 명부</h1>
+            <p class="page-desc">학생별 탐구 과제 제출 기록을 조회하고 계정 비밀번호를 관리합니다.</p>
           </div>
-          <button class="btn btn-outline-violet" onclick="TeacherModule.testMathAppIntegration()">
-            ⚡ math-app 연동 데이터 수신 시뮬레이션 테스트
-          </button>
         </div>
 
-        <!-- Section 1: Integrated Activity Submissions Table -->
-        <div class="glass-card" style="margin-bottom: 2rem; width: 100%;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-            <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--violet-bright);">
-              🎯 math-app & 탐구활동 자동 수집 결과 (Supabase 클라우드 DB 연동)
-            </h3>
-            <span style="font-size: 0.75rem; background: rgba(99, 102, 241, 0.12); color: var(--violet-bright); padding: 2px 10px; border-radius: 12px; font-weight: 700;">
-              총 ${submissions.length}건 수집됨
-            </span>
+        <!-- Unified Filter & Search Toolbar -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="grade-tab-btn ${this.rosterGradeFilter === 'all' ? 'active' : ''}" onclick="TeacherModule.setRosterGradeFilter('all')">전체 학년</button>
+            <button type="button" class="grade-tab-btn ${this.rosterGradeFilter === '1' ? 'active' : ''}" onclick="TeacherModule.setRosterGradeFilter('1')">1학년</button>
+            <button type="button" class="grade-tab-btn ${this.rosterGradeFilter === '2' ? 'active' : ''}" onclick="TeacherModule.setRosterGradeFilter('2')">2학년</button>
+            <button type="button" class="grade-tab-btn ${this.rosterGradeFilter === '3' ? 'active' : ''}" onclick="TeacherModule.setRosterGradeFilter('3')">3학년</button>
           </div>
 
-          <div style="width: 100%; overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
+          <div style="min-width: 240px; flex: 0 1 300px;">
+            <input
+              type="text"
+              class="input-control"
+              value="${App.escapeHtml(this.rosterSearchQuery)}"
+              placeholder="이름, 학번 또는 과제명 검색"
+              oninput="TeacherModule.setRosterSearch(this.value)"
+            >
+          </div>
+        </div>
+
+        <!-- Section 1: Submissions -->
+        <div class="surface-card" style="padding: 0; overflow: hidden; margin-bottom: 24px;">
+          <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center;">
+            <strong style="font-size: 0.96rem;">탐구 과제 제출 기록</strong>
+            <span id="analytics-sub-count" class="badge badge-neutral tabular-nums">${submissions.length}건</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
               <thead>
-                <tr style="border-bottom: 1px solid var(--border-card); color: var(--text-muted); background: #f8fafc;">
-                  <th style="padding: 0.75rem 1rem;">제출 일시</th>
-                  <th style="padding: 0.75rem 1rem;">학생 정보</th>
-                  <th style="padding: 0.75rem 1rem;">탐구활동 제목</th>
-                  <th style="padding: 0.75rem 1rem;">제출 수식/답안</th>
-                  <th style="padding: 0.75rem 1rem;">점수</th>
-                  <th style="padding: 0.75rem 1rem;">DB 연동</th>
+                <tr>
+                  <th style="width: 160px;">제출 일시</th>
+                  <th style="width: 150px;">학생</th>
+                  <th>과제명</th>
+                  <th>작성 답안 / 수행 내용</th>
+                  <th style="width: 85px; text-align: right;">점수</th>
                 </tr>
               </thead>
-              <tbody>
-                ${submissions.length === 0 ? `
-                  <tr>
-                    <td colspan="6" style="padding: 2rem; text-align: center; color: var(--text-muted);">
-                      아직 제출된 외부 math-app 탐구 자료가 없습니다. 웹 앱에서 탐구를 완료하면 실시간으로 이곳과 Supabase 클라우드 DB에 자동 기록됩니다.
-                    </td>
-                  </tr>
-                ` : submissions.map(sub => `
-                  <tr style="border-bottom: 1px solid var(--border-card);">
-                    <td style="padding: 0.75rem 1rem; font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">${sub.submittedAt || '방금 전'}</td>
-                    <td style="padding: 0.75rem 1rem;">
-                      <strong style="color: var(--text-main);">${sub.studentName}</strong>
-                      <span style="font-size: 0.75rem; color: var(--text-dim);">(${sub.studentId})</span>
-                    </td>
-                    <td style="padding: 0.75rem 1rem; font-weight: 700; color: var(--violet-bright);">${sub.activityTitle}</td>
-                    <td style="padding: 0.75rem 1rem; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${sub.answerText}</td>
-                    <td style="padding: 0.75rem 1rem; font-weight: 700; color: var(--accent-emerald);">${sub.score}점</td>
-                    <td style="padding: 0.75rem 1rem;">
-                      <span style="font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; background: rgba(5, 150, 105, 0.12); color: var(--accent-emerald); font-weight: 700;">
-                        ✓ Supabase DB 저장완료
-                      </span>
-                    </td>
-                  </tr>
-                `).join('')}
+              <tbody id="analytics-submissions-tbody">
+                ${this.renderSubmissionsRows(submissions)}
               </tbody>
             </table>
           </div>
         </div>
 
         <!-- Section 2: Student Roster -->
-        <div class="glass-card" style="width: 100%;">
-          <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin-bottom: 1rem;">
-            🏫 등록 학생 명부 (총 ${students.length}명)
-          </h3>
-          <div style="width: 100%; overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+        <div class="surface-card" style="padding: 0; overflow: hidden;">
+          <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center;">
+            <strong style="font-size: 0.96rem;">등록 학생 명부</strong>
+            <span id="analytics-roster-count" class="badge badge-neutral tabular-nums">${students.length}명</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
               <thead>
-                <tr style="border-bottom: 1px solid var(--border-card); color: var(--text-muted);">
-                  <th style="padding: 0.8rem 1rem;">학번</th>
-                  <th style="padding: 0.8rem 1rem;">성명</th>
-                  <th style="padding: 0.8rem 1rem;">소속 학급</th>
-                  <th style="padding: 0.8rem 1rem;">가입 일시</th>
-                  <th style="padding: 0.8rem 1rem;">상태</th>
-                  <th style="padding: 0.8rem 1rem;">관리</th>
+                <tr>
+                  <th style="width: 110px;">학번</th>
+                  <th style="width: 130px;">성명</th>
+                  <th>소속 학급</th>
+                  <th>등록 일시</th>
+                  <th style="width: 150px; text-align: right;">계정 관리</th>
                 </tr>
               </thead>
-              <tbody>
-                ${students.length === 0 ? `
-                  <tr>
-                    <td colspan="6" style="padding: 2rem; text-align: center; color: var(--text-muted);">
-                      등록된 학생 데이터가 없습니다. 학생들이 가입하면 실시간으로 구글 시트와 연동됩니다.
-                    </td>
-                  </tr>
-                ` : students.map(s => `
-                  <tr style="border-bottom: 1px solid var(--border-card);">
-                    <td style="padding: 0.8rem 1rem; font-family: var(--font-mono); font-weight: 700;">${s.id}</td>
-                    <td style="padding: 0.8rem 1rem; font-weight: 700; color: var(--text-main);">${s.name}</td>
-                    <td style="padding: 0.8rem 1rem;">영서중 ${s.grade || '1'}학년 ${s.classNum || '1'}반</td>
-                    <td style="padding: 0.8rem 1rem; font-size: 0.8rem; color: var(--text-muted);">${s.createdAt || '2026. 8. 6.'}</td>
-                    <td style="padding: 0.8rem 1rem;">
-                      <span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 10px; background: rgba(5, 150, 105, 0.12); color: var(--accent-emerald); font-weight: 700;">
-                        등록 완료
-                      </span>
-                    </td>
-                    <td style="padding: 0.8rem 1rem;">
-                      <button class="btn btn-secondary" style="padding: 0.3rem 0.7rem; font-size: 0.75rem;" onclick="TeacherModule.showStudentDetail('${s.id}')">
-                        상세 보기
-                      </button>
-                    </td>
-                  </tr>
-                `).join('')}
+              <tbody id="analytics-roster-tbody">
+                ${this.renderRosterRows(students)}
               </tbody>
             </table>
           </div>
         </div>
       </div>
     `;
-  },
-
-  toggleFullscreenEmbed() {
-    const card = document.getElementById('teacher-workspace-card') || document.getElementById('student-workspace-card');
-    if (!card) return;
-    card.classList.toggle('fullscreen-active');
-    
-    // Auto-scroll inside fullscreen
-    if (card.classList.contains('fullscreen-active')) {
-      card.scrollIntoView({ behavior: 'smooth' });
-    }
   }
 };
 

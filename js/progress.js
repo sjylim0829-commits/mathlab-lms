@@ -154,7 +154,7 @@ const ProgressModule = {
 
   switchGrade(grade) {
     if (this.hasUnsavedChanges) {
-      if (!confirm('⚠️ 저장되지 않은 수정사항이 있습니다. 학년을 변경하면 변경 내용이 사라질 수 있습니다. 이동하시겠습니까?')) {
+      if (!confirm('저장되지 않은 수정사항이 있습니다. 학년을 변경하시겠습니까?')) {
         return;
       }
     }
@@ -170,7 +170,6 @@ const ProgressModule = {
     if (!Array.isArray(checklistItems) || checklistItems.length === 0) return;
     this.initSyllabusData();
 
-    // Reset checklistData before populating synced DB items
     this.checklistData = {
       1: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [], 8: [] },
       2: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [], 8: [] },
@@ -181,8 +180,10 @@ const ProgressModule = {
       const g = Number(item.grade) || 2;
       const p = Number(item.period);
       if (p >= 1 && g >= 1 && g <= 3) {
-        const classNums = Array.isArray(item.checkedClasses) ? item.checkedClasses.map(Number) : String(item.checkedClasses || '').split(',').map(n => Number(n.trim ? n.trim() : n)).filter(n => n > 0);
-        
+        const classNums = Array.isArray(item.checkedClasses)
+          ? item.checkedClasses.map(Number)
+          : String(item.checkedClasses || '').split(',').map(n => Number(n.trim ? n.trim() : n)).filter(n => n > 0);
+
         if (!this.checklistData[g]) this.checklistData[g] = {};
         classNums.forEach(c => {
           if (!this.checklistData[g][c]) this.checklistData[g][c] = [];
@@ -207,9 +208,8 @@ const ProgressModule = {
 
     const syncStatusEl = document.getElementById('cloud-sync-status');
     if (syncStatusEl) {
-      syncStatusEl.innerHTML = '✅ <span style="color: #059669; font-weight: 800;">클라우드 DB 실시간 동기화 완료!</span>';
-      syncStatusEl.style.background = '#d1fae5';
-      syncStatusEl.style.borderColor = '#6ee7b7';
+      syncStatusEl.className = 'badge badge-success';
+      syncStatusEl.textContent = '클라우드 동기화됨';
     }
 
     const mainView = document.getElementById('teacher-main-view');
@@ -286,17 +286,10 @@ const ProgressModule = {
 
   markAsUnsaved() {
     this.hasUnsavedChanges = true;
-    const saveBtn = document.getElementById('save-syllabus-btn');
-    if (saveBtn) {
-      saveBtn.style.animation = 'pulseSave 1.5s infinite alternate';
-      saveBtn.style.boxShadow = '0 0 20px rgba(79, 70, 229, 0.6)';
-    }
-
     const syncStatusEl = document.getElementById('cloud-sync-status');
     if (syncStatusEl) {
-      syncStatusEl.innerHTML = '⚠️ <span style="color: #d97706; font-weight: 800;">수정사항 있음 (저장 버튼을 누르세요)</span>';
-      syncStatusEl.style.background = '#fef3c7';
-      syncStatusEl.style.borderColor = '#fde68a';
+      syncStatusEl.className = 'badge badge-warning';
+      syncStatusEl.textContent = '변경사항 저장 중';
     }
   },
 
@@ -308,9 +301,9 @@ const ProgressModule = {
     for (let c = 1; c <= totalClasses; c++) {
       const list = (this.checklistData[this.activeGrade] && this.checklistData[this.activeGrade][c]) || [];
       const pct = Math.round((list.length / totalPeriods) * 100);
-      
+
       const badgeEl = document.getElementById(`pct-badge-${c}`);
-      if (badgeEl) badgeEl.textContent = `${pct}% (${list.length}/${totalPeriods}차시)`;
+      if (badgeEl) badgeEl.textContent = `${pct}% (${list.length}/${totalPeriods})`;
 
       const fillEl = document.getElementById(`bar-fill-${c}`);
       if (fillEl) fillEl.style.width = `${pct}%`;
@@ -324,9 +317,8 @@ const ProgressModule = {
       }
       const countEl = document.getElementById(`completed-count-${item.period}`);
       if (countEl) {
-        countEl.textContent = `${count}/${totalClasses}개반`;
-        countEl.style.background = count === totalClasses ? '#d1fae5' : count > 0 ? '#e0e7ff' : '#f1f5f9';
-        countEl.style.color = count === totalClasses ? '#047857' : count > 0 ? '#3730a3' : '#64748b';
+        countEl.textContent = `${count}/${totalClasses}반`;
+        countEl.className = `badge tabular-nums ${count === totalClasses ? 'badge-success' : count > 0 ? 'badge-accent' : 'badge-neutral'}`;
       }
     });
   },
@@ -336,10 +328,11 @@ const ProgressModule = {
     const saveBtn = document.getElementById('save-syllabus-btn');
     if (!silent && saveBtn) {
       saveBtn.disabled = true;
-      saveBtn.innerHTML = '⏳ 클라우드 DB 저장 중...';
+      saveBtn.textContent = '저장 중...';
     }
     if (syncStatusEl) {
-      syncStatusEl.innerHTML = '🔄 <span style="color: #4f46e5; font-weight: 800;">클라우드 DB 전송 중...</span>';
+      syncStatusEl.className = 'badge badge-neutral';
+      syncStatusEl.textContent = '동기화 중...';
     }
 
     this.initSyllabusData();
@@ -373,30 +366,26 @@ const ProgressModule = {
       this.hasUnsavedChanges = false;
       if (saveBtn) {
         saveBtn.disabled = false;
-        saveBtn.style.animation = 'none';
-        saveBtn.style.boxShadow = '0 4px 14px rgba(79, 70, 229, 0.25)';
-        saveBtn.innerHTML = `💾 ${this.activeGrade}학년 진도 수정사항 저장하기`;
+        saveBtn.innerHTML = `${Icons.check}<span>저장</span>`;
       }
       if (syncStatusEl) {
-        syncStatusEl.innerHTML = '✅ <span style="color: #059669; font-weight: 800;">클라우드 DB 실시간 동기화 완료!</span>';
-        syncStatusEl.style.background = '#d1fae5';
-        syncStatusEl.style.borderColor = '#6ee7b7';
+        syncStatusEl.className = 'badge badge-success';
+        syncStatusEl.textContent = '클라우드 동기화됨';
       }
-      if (!silent) {
-        alert(`✅ ${this.activeGrade}학년 진도표 및 체크리스트가 클라우드 DB에 성공적으로 저장되었습니다!`);
+      if (!silent && typeof App !== 'undefined') {
+        App.toast(`${this.activeGrade}학년 진도표가 저장되었습니다.`);
       }
     } catch (err) {
       if (saveBtn) {
         saveBtn.disabled = false;
-        saveBtn.innerHTML = `💾 ${this.activeGrade}학년 진도 수정사항 저장하기`;
+        saveBtn.innerHTML = `${Icons.check}<span>저장</span>`;
       }
-      if (!silent) {
-        alert('⚠️ 로컬에 임시 저장되었습니다.');
+      if (!silent && typeof App !== 'undefined') {
+        App.toast('로컬 캐시에 임시 저장되었습니다.');
       }
     }
   },
 
-  // 5. 1학년/3학년 진도표 파일 업로드 / 텍스트 묶음 등록 팝업 모달
   openUploadModal() {
     const overlay = document.getElementById('syllabus-upload-modal');
     if (overlay) overlay.classList.add('active');
@@ -407,12 +396,11 @@ const ProgressModule = {
     if (overlay) overlay.classList.remove('active');
   },
 
-  // 텍스트/파일 업로드 처리
   handleSyllabusTextImport() {
     const textarea = document.getElementById('syllabus-raw-textarea');
     const targetGradeSelect = document.getElementById('upload-target-grade');
     if (!textarea || !textarea.value.trim()) {
-      alert('⚠️ 진도표 텍스트나 CSV 내역을 입력해 주세요.');
+      App.toast('진도표 텍스트를 입력해 주세요.', 'error');
       return;
     }
 
@@ -421,7 +409,6 @@ const ProgressModule = {
 
     const parsedItems = [];
     rawLines.forEach((line, idx) => {
-      // CSV or Tab or | 구분자 지원
       let parts = line.split('\t');
       if (parts.length < 3) parts = line.split(',');
       if (parts.length < 3) parts = line.split('|');
@@ -434,11 +421,10 @@ const ProgressModule = {
           topic: parts.slice(2).join(' ').trim()
         });
       } else {
-        // 단일 행 텍스트인 경우
         parsedItems.push({
           period: idx + 1,
           mainUnit: `${targetGrade}학년 수학`,
-          subUnit: `단원 #${idx+1}`,
+          subUnit: `단원 #${idx + 1}`,
           topic: line
         });
       }
@@ -450,12 +436,13 @@ const ProgressModule = {
       this.activeGrade = targetGrade;
       this.hasUnsavedChanges = true;
       this.closeUploadModal();
-      
+
       const mainView = document.getElementById('teacher-main-view');
       if (mainView) {
         mainView.innerHTML = this.renderView();
       }
-      alert(`🎉 ${targetGrade}학년 진도표 ${parsedItems.length}개 차시가 성공적으로 교체 등록되었습니다!\n[💾 ${targetGrade}학년 진도 수정사항 저장하기] 버튼을 누르면 클라우드 DB에 반영됩니다.`);
+      this.saveToCloudDB(true);
+      App.toast(`${targetGrade}학년 진도표 ${parsedItems.length}개 차시가 반영되었습니다.`);
     }
   },
 
@@ -470,20 +457,21 @@ const ProgressModule = {
     const totalClasses = (this.activeGrade === 3) ? 6 : 8;
     const classArray = Array.from({ length: totalClasses }, (_, i) => i + 1);
     const syl = this.getCurrentSyllabus();
+    const esc = (v) => (typeof App !== 'undefined' && App.escapeHtml) ? App.escapeHtml(v) : String(v || '');
 
     return `
-      <table class="syllabus-table" style="width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: left;">
+      <table class="data-table syllabus-table">
         <thead>
-          <tr style="background: linear-gradient(135deg, #e0e7ff, #ede9fe); border-bottom: 2px solid #a5b4fc; color: #1e1b4b;">
-            <th style="padding: 0.8rem 0.5rem; text-align: center; width: 65px; font-weight: 800; white-space: nowrap;">차시</th>
-            <th style="padding: 0.8rem 0.6rem; width: 190px; font-weight: 800; white-space: nowrap;">대단원</th>
-            <th style="padding: 0.8rem 0.6rem; width: 170px; font-weight: 800; white-space: nowrap;">중단원 / 소단원</th>
-            <th style="padding: 0.8rem 0.6rem; min-width: 270px; font-weight: 800; white-space: nowrap;">학습 주제 및 핵심 개념</th>
+          <tr>
+            <th style="text-align: center; width: 64px;">차시</th>
+            <th style="width: 175px;">대단원</th>
+            <th style="width: 165px;">중·소단원</th>
+            <th style="min-width: 260px;">학습 주제</th>
             ${classArray.map(c => `
-              <th style="padding: 0.8rem 0.3rem; text-align: center; width: 50px; font-weight: 800; color: #3730a3; white-space: nowrap;">${c}반</th>
+              <th style="text-align: center; width: 46px;">${c}반</th>
             `).join('')}
-            <th style="padding: 0.8rem 0.5rem; text-align: center; width: 75px; font-weight: 800; white-space: nowrap;">차시 전체</th>
-            <th style="padding: 0.8rem 0.5rem; text-align: center; width: 85px; font-weight: 800; white-space: nowrap;">완료 학급</th>
+            <th class="no-print" style="text-align: center; width: 68px;">일괄</th>
+            <th style="text-align: center; width: 82px;">완료</th>
           </tr>
         </thead>
         <tbody>
@@ -493,50 +481,45 @@ const ProgressModule = {
               const list = (this.checklistData[this.activeGrade] && this.checklistData[this.activeGrade][c]) || [];
               if (list.includes(item.period)) completedCount++;
             });
+            const badgeClass = completedCount === totalClasses ? 'badge-success' : completedCount > 0 ? 'badge-accent' : 'badge-neutral';
 
             return `
-              <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s ease;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-                <td style="padding: 0.7rem 0.5rem; text-align: center; font-weight: 800; color: #059669; font-family: var(--font-mono); font-size: 0.9rem; white-space: nowrap;">
-                  ${String(item.period).padStart(2, '0')}차시
+              <tr>
+                <td class="tabular-nums" style="text-align: center; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">
+                  ${String(item.period).padStart(2, '0')}
                 </td>
 
-                <!-- 대단원 (직접 수정 가능) -->
-                <td style="padding: 0.45rem 0.5rem;">
-                  <input type="text" class="input-inline" value="${item.mainUnit}" onchange="ProgressModule.handleTextEdit(${item.period}, 'mainUnit', this.value)" style="width: 100%; font-size: 0.85rem; font-weight: 800; color: #3730a3; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px;" onfocus="this.style.borderColor='#6366f1'; this.style.background='#ffffff'" onblur="this.style.borderColor='transparent'; this.style.background='transparent'">
+                <td style="padding: 6px 8px;">
+                  <input type="text" class="input-inline" style="font-weight: 600;" value="${esc(item.mainUnit)}" onchange="ProgressModule.handleTextEdit(${item.period}, 'mainUnit', this.value)">
                 </td>
 
-                <!-- 소단원 (직접 수정 가능) -->
-                <td style="padding: 0.45rem 0.5rem;">
-                  <input type="text" class="input-inline" value="${item.subUnit}" onchange="ProgressModule.handleTextEdit(${item.period}, 'subUnit', this.value)" style="width: 100%; font-size: 0.85rem; font-weight: 600; color: #334155; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px;" onfocus="this.style.borderColor='#6366f1'; this.style.background='#ffffff'" onblur="this.style.borderColor='transparent'; this.style.background='transparent'">
+                <td style="padding: 6px 8px;">
+                  <input type="text" class="input-inline" style="color: var(--text-secondary);" value="${esc(item.subUnit)}" onchange="ProgressModule.handleTextEdit(${item.period}, 'subUnit', this.value)">
                 </td>
 
-                <!-- 학습 주제 및 핵심 개념 (직접 수정 가능) -->
-                <td style="padding: 0.45rem 0.5rem;">
-                  <input type="text" class="input-inline" value="${item.topic}" onchange="ProgressModule.handleTextEdit(${item.period}, 'topic', this.value)" style="width: 100%; font-size: 0.85rem; font-weight: 500; color: #1e293b; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px;" onfocus="this.style.borderColor='#6366f1'; this.style.background='#ffffff'" onblur="this.style.borderColor='transparent'; this.style.background='transparent'">
+                <td style="padding: 6px 8px;">
+                  <input type="text" class="input-inline" value="${esc(item.topic)}" onchange="ProgressModule.handleTextEdit(${item.period}, 'topic', this.value)">
                 </td>
 
-                <!-- 학반별 체크박스 -->
                 ${classArray.map(c => {
                   const list = (this.checklistData[this.activeGrade] && this.checklistData[this.activeGrade][c]) || [];
                   const isChecked = list.includes(item.period);
                   return `
-                    <td style="padding: 0.7rem 0.3rem; text-align: center;">
-                      <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="ProgressModule.toggleCheck(${item.period}, ${c})" style="width: 19px; height: 19px; cursor: pointer; accent-color: #4f46e5;">
+                    <td style="text-align: center; padding: 8px 4px;">
+                      <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="ProgressModule.toggleCheck(${item.period}, ${c})" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent);">
                     </td>
                   `;
                 }).join('')}
 
-                <!-- 차시별 전체 학반 선택 고정 버튼 ('전체' 라벨 고정) -->
-                <td style="padding: 0.7rem 0.4rem; text-align: center;">
-                  <button type="button" onclick="ProgressModule.toggleAllForPeriod(${item.period})" style="padding: 4px 10px; font-size: 0.78rem; font-weight: 800; border-radius: 8px; border: 1px solid #c7d2fe; background: #e0e7ff; color: #3730a3; cursor: pointer; white-space: nowrap; transition: all 0.15s ease;" title="해당 차시의 전체 학반 체크박스 선택/해제">
+                <td class="no-print" style="text-align: center; padding: 6px 4px;">
+                  <button type="button" class="btn btn-sm btn-secondary" style="height: 24px; padding: 0 8px; font-size: 0.74rem;" onclick="ProgressModule.toggleAllForPeriod(${item.period})">
                     전체
                   </button>
                 </td>
 
-                <!-- 완료 학급 수 -->
-                <td style="padding: 0.7rem; text-align: center; white-space: nowrap;">
-                  <span id="completed-count-${item.period}" style="font-size: 0.8rem; font-weight: 800; padding: 3px 10px; border-radius: 12px; display: inline-block; white-space: nowrap; background: ${completedCount === totalClasses ? '#d1fae5' : completedCount > 0 ? '#e0e7ff' : '#f1f5f9'}; color: ${completedCount === totalClasses ? '#047857' : completedCount > 0 ? '#3730a3' : '#64748b'}; border: 1px solid ${completedCount === totalClasses ? '#a7f3d0' : completedCount > 0 ? '#c7d2fe' : '#e2e8f0'};">
-                    ${completedCount}/${totalClasses}개반
+                <td style="text-align: center;">
+                  <span id="completed-count-${item.period}" class="badge tabular-nums ${badgeClass}">
+                    ${completedCount}/${totalClasses}반
                   </span>
                 </td>
               </tr>
@@ -548,143 +531,108 @@ const ProgressModule = {
   },
 
   renderView() {
+    this.initSyllabusData();
     const totalClasses = (this.activeGrade === 3) ? 6 : 8;
     const classArray = Array.from({ length: totalClasses }, (_, i) => i + 1);
     const syl = this.getCurrentSyllabus();
 
     return `
-      <div style="width: 100%;">
-        <!-- Header Section -->
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <div class="page-header">
           <div>
-            <div style="display: flex; align-items: center; gap: 0.6rem;">
-              <span class="role-pill teacher" style="font-size: 0.8rem; font-weight: 700; background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe;">
-                🏫 영서중학교 수학과
-              </span>
-              <h2 style="font-size: 1.6rem; font-weight: 800; color: #1e1b4b;">${this.activeGrade}학년 세부 진도표 & 반별 체크리스트</h2>
-            </div>
-            <p style="font-size: 0.85rem; color: #475569; margin-top: 0.3rem;">
-              담당 교사: <strong style="color: #1e1b4b;">임종윤 교사</strong> | 각 학년 탭을 클릭하여 독립된 진도표를 관리하거나 신규 진도표를 업로드할 수 있습니다.
-            </p>
+            <div class="page-eyebrow">학년·학반별 수업 진도 관리</div>
+            <h1 class="page-title">${this.activeGrade}학년 진도 체크리스트</h1>
+            <p class="page-desc">체크박스 변경 시 클라우드 DB에 자동 저장되며, 차시 내용을 직접 클릭해 수정할 수 있습니다.</p>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap;">
-            <div id="cloud-sync-status" style="font-size: 0.85rem; font-weight: 600; background: #ffffff; padding: 7px 14px; border-radius: 10px; border: 1px solid #cbd5e1; box-shadow: 0 2px 6px rgba(0,0,0,0.04);">
-              ${this.hasUnsavedChanges ? '⚠️ <span style="color: #d97706; font-weight: 800;">수정사항 있음 (저장 버튼을 누르세요)</span>' : '✅ <span style="color: #059669; font-weight: 700;">클라우드 DB 동기화 완료</span>'}
-            </div>
+          <div class="no-print" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span id="cloud-sync-status" class="badge ${this.hasUnsavedChanges ? 'badge-warning' : 'badge-success'}">
+              ${this.hasUnsavedChanges ? '변경사항 있음' : '클라우드 동기화됨'}
+            </span>
 
-            <!-- 학년 진도표 업로드 버튼 -->
-            <button class="btn btn-secondary" onclick="ProgressModule.openUploadModal()" style="background: #ffffff; color: #4338ca; border: 1px solid #a5b4fc; font-weight: 800;">
-              📥 ${this.activeGrade}학년 진도표 업로드
+            <button type="button" class="btn btn-secondary" onclick="ProgressModule.openUploadModal()">
+              ${Icons.upload}
+              <span>진도표 가져오기</span>
             </button>
 
-            <!-- 핵심 [저장] 버튼 -->
-            <button id="save-syllabus-btn" class="btn btn-primary" onclick="ProgressModule.saveToCloudDB()" style="background: linear-gradient(135deg, #4f46e5, #6366f1); border: none; font-weight: 800; font-size: 0.95rem; padding: 0.65rem 1.4rem; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.3); transition: all 0.2s ease;">
-              💾 ${this.activeGrade}학년 진도 수정사항 저장하기
+            <button type="button" class="btn btn-secondary" onclick="window.print()">
+              ${Icons.print}
+              <span>인쇄</span>
             </button>
-            
-            <button class="btn btn-outline-violet" onclick="window.print()" style="background: #ffffff; color: #4338ca; border: 1px solid #c7d2fe; font-weight: 700;">
-              🖨️ 인쇄
+
+            <button type="button" id="save-syllabus-btn" class="btn btn-primary" onclick="ProgressModule.saveToCloudDB()">
+              ${Icons.check}
+              <span>저장</span>
             </button>
           </div>
         </div>
 
-        <!-- Grade Selector Tabs -->
-        <div style="display: flex; gap: 0.75rem; margin-bottom: 1.5rem;">
-          <button class="grade-tab-btn ${this.activeGrade === 1 ? 'active' : ''}" onclick="ProgressModule.switchGrade(1)" style="font-weight: 800;">
-            🌱 1학년 (${this.syllabusData[1] ? this.syllabusData[1].length : 25}차시 진도표)
+        <!-- Grade Tabs -->
+        <div class="no-print" style="display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap;">
+          <button type="button" class="grade-tab-btn ${this.activeGrade === 1 ? 'active' : ''}" onclick="ProgressModule.switchGrade(1)">
+            1학년 (${this.syllabusData[1] ? this.syllabusData[1].length : 25}차시)
           </button>
-          <button class="grade-tab-btn ${this.activeGrade === 2 ? 'active' : ''}" onclick="ProgressModule.switchGrade(2)" style="font-weight: 800;">
-            🌿 2학년 (${this.syllabusData[2] ? this.syllabusData[2].length : 50}차시 마스터 진도표)
+          <button type="button" class="grade-tab-btn ${this.activeGrade === 2 ? 'active' : ''}" onclick="ProgressModule.switchGrade(2)">
+            2학년 (${this.syllabusData[2] ? this.syllabusData[2].length : 50}차시)
           </button>
-          <button class="grade-tab-btn ${this.activeGrade === 3 ? 'active' : ''}" onclick="ProgressModule.switchGrade(3)" style="font-weight: 800;">
-            🌳 3학년 (${this.syllabusData[3] ? this.syllabusData[3].length : 25}차시 진도표)
+          <button type="button" class="grade-tab-btn ${this.activeGrade === 3 ? 'active' : ''}" onclick="ProgressModule.switchGrade(3)">
+            3학년 (${this.syllabusData[3] ? this.syllabusData[3].length : 25}차시)
           </button>
         </div>
 
-        <!-- Class Progress Bright Cards Overview -->
-        <div style="margin-bottom: 2rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 1rem;">
+        <!-- Class Progress Summary Strip -->
+        <div style="margin-bottom: 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px;">
           ${classArray.map(c => {
             const list = (this.checklistData[this.activeGrade] && this.checklistData[this.activeGrade][c]) || [];
             const pct = Math.round((list.length / (syl.length || 1)) * 100);
             return `
-              <div class="glass-card hover-lift" style="padding: 1.05rem 1.2rem; border: 1px solid #c7d2fe; background: linear-gradient(135deg, #ffffff, #f8fafc); box-shadow: 0 4px 16px rgba(99, 102, 241, 0.08); border-radius: 14px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; gap: 0.6rem; flex-wrap: nowrap;">
-                  <strong style="font-size: 1rem; font-weight: 800; color: #3730a3; white-space: nowrap; flex-shrink: 0;">${this.activeGrade}학년 ${c}반</strong>
-                  <span id="pct-badge-${c}" style="font-size: 0.78rem; font-weight: 800; color: #047857; background: #d1fae5; border: 1px solid #a7f3d0; padding: 3px 9px; border-radius: 10px; white-space: nowrap; flex-shrink: 0;">
-                    ${pct}% (${list.length}/${syl.length}차시)
+              <div class="surface-card compact" style="padding: 12px 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 6px;">
+                  <strong style="font-size: 0.88rem; font-weight: 700;">${this.activeGrade}-${c}반</strong>
+                  <span id="pct-badge-${c}" class="tabular-nums" style="font-size: 0.76rem; color: var(--text-secondary);">
+                    ${pct}% (${list.length}/${syl.length})
                   </span>
                 </div>
-                <div class="progress-bar-track" style="height: 8px; background: #e2e8f0; border-radius: 6px;">
-                  <div id="bar-fill-${c}" class="progress-bar-fill" style="width: ${pct}%; background: linear-gradient(90deg, #10b981, #059669); border-radius: 6px;"></div>
+                <div class="progress-bar-track">
+                  <div id="bar-fill-${c}" class="progress-bar-fill" style="width: ${pct}%;"></div>
                 </div>
               </div>
             `;
           }).join('')}
         </div>
 
-        <!-- 50-Period Syllabus Checkbox Matrix Table Container -->
-        <div class="glass-card" style="overflow-x: auto; padding: 1.25rem; background: #ffffff; border: 1px solid #cbd5e1; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.04); border-radius: 16px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-            <h3 style="font-size: 1.2rem; font-weight: 800; color: #1e1b4b; display: flex; align-items: center; gap: 0.5rem;">
-              <span>📋 ${this.activeGrade}학년 세부 진도표 및 반별 완료 체크리스트</span>
-              <span style="font-size: 0.8rem; background: #e0e7ff; color: #3730a3; padding: 3px 10px; border-radius: 10px; font-weight: 700; border: 1px solid #c7d2fe;">
-                총 ${syl.length}개 차시 독립 관리
-              </span>
-            </h3>
-            <span style="font-size: 0.82rem; color: #64748b; font-weight: 600;">
-              💡 각 차시별 <strong style="color: #4338ca;">[전체]</strong> 버튼을 누르면 전체 반 체크박스가 토글 선택/해제됩니다.
-            </span>
-          </div>
-
-          <div id="syllabus-table-container">
+        <!-- Syllabus Matrix Table -->
+        <div class="surface-card" style="padding: 0; overflow: hidden;">
+          <div id="syllabus-table-container" class="table-wrap">
             ${this.renderTableRowsHtml()}
           </div>
         </div>
 
-        <!-- 학년 진도표 파일 / 텍스트 업로드 모달 -->
-        <div id="syllabus-upload-modal" class="modal-overlay">
-          <div class="glass-card modal-content" style="max-width: 620px; background: #ffffff; border-radius: 16px; padding: 1.5rem;">
-            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.8rem; margin-bottom: 1rem;">
-              <h3 style="font-size: 1.25rem; font-weight: 800; color: #1e1b4b;">
-                📥 학년별 세부 진도표 업로드 및 교체
-              </h3>
-              <button class="close-btn" onclick="ProgressModule.closeUploadModal()" style="font-size: 1.2rem; background: none; border: none; cursor: pointer;">×</button>
+        <!-- Syllabus Import Modal -->
+        <div id="syllabus-upload-modal" class="modal-overlay" role="dialog" aria-modal="true">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h3 style="font-size: 1.05rem; font-weight: 700;">학년별 진도표 일괄 등록</h3>
+              <button type="button" class="close-btn" onclick="ProgressModule.closeUploadModal()" aria-label="닫기">×</button>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 1rem;">
-              <div>
-                <label style="font-size: 0.9rem; font-weight: 700; color: #334155; margin-bottom: 0.4rem; display: block;">
-                  1. 적용 대상 학년 선택
-                </label>
-                <select id="upload-target-grade" style="width: 100%; padding: 0.6rem; border-radius: 8px; border: 1px solid #cbd5e1; font-weight: 700; font-size: 0.9rem; color: #3730a3; background: #f8fafc;">
-                  <option value="1" ${this.activeGrade === 1 ? 'selected' : ''}>🌱 1학년 진도표로 등록</option>
-                  <option value="2" ${this.activeGrade === 2 ? 'selected' : ''}>🌿 2학년 진도표로 등록</option>
-                  <option value="3" ${this.activeGrade === 3 ? 'selected' : ''}>🌳 3학년 진도표로 등록</option>
-                </select>
-              </div>
+            <div class="form-group">
+              <label class="form-label" for="upload-target-grade">대상 학년</label>
+              <select id="upload-target-grade" class="input-control">
+                <option value="1" ${this.activeGrade === 1 ? 'selected' : ''}>1학년 진도표 교체</option>
+                <option value="2" ${this.activeGrade === 2 ? 'selected' : ''}>2학년 진도표 교체</option>
+                <option value="3" ${this.activeGrade === 3 ? 'selected' : ''}>3학년 진도표 교체</option>
+              </select>
+            </div>
 
-              <div>
-                <label style="font-size: 0.9rem; font-weight: 700; color: #334155; margin-bottom: 0.4rem; display: block;">
-                  2. 진도표 내용 입력 (텍스트 붙여넣기 또는 CSV 형식)
-                </label>
-                <p style="font-size: 0.8rem; color: #64748b; margin-bottom: 0.5rem;">
-                  형식 예시: <code>대단원명 | 중단원명 | 학습주제 및 핵심개념</code> (한 줄에 1차시씩 입력)
-                </p>
-                <textarea id="syllabus-raw-textarea" rows="8" placeholder="예시:
-Ⅰ. 수와 연산 | 1. 소인수분해 | 소수와 합성수의 개념 탐구
-Ⅰ. 수와 연산 | 1. 소인수분해 | 소인수분해의 뜻과 방법
-Ⅰ. 수와 연산 | 2. 정수와 유리수 | 정수와 유리수의 사칙연산" style="width: 100%; font-size: 0.85rem; padding: 0.8rem; border-radius: 8px; border: 1px solid #cbd5e1; font-family: monospace; line-height: 1.5; resize: vertical;"></textarea>
-              </div>
+            <div class="form-group">
+              <label class="form-label" for="syllabus-raw-textarea">진도표 텍스트 (한 줄에 1차시: 대단원 | 중단원 | 학습주제)</label>
+              <textarea id="syllabus-raw-textarea" class="input-control" rows="8" style="font-family: var(--font-mono); font-size: 0.82rem;" placeholder="Ⅰ. 수와 연산 | 1. 소인수분해 | 소수와 합성수의 개념 탐구&#10;Ⅰ. 수와 연산 | 1. 소인수분해 | 소인수분해의 뜻과 방법"></textarea>
+            </div>
 
-              <div style="display: flex; justify-content: flex-end; gap: 0.8rem; margin-top: 0.5rem;">
-                <button type="button" class="btn btn-secondary" onclick="ProgressModule.closeUploadModal()" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;">
-                  취소
-                </button>
-                <button type="button" class="btn btn-primary" onclick="ProgressModule.handleSyllabusTextImport()" style="background: linear-gradient(135deg, #4f46e5, #6366f1); color: #ffffff; font-weight: 800;">
-                  📥 선택 학년 진도표 교체 등록
-                </button>
-              </div>
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+              <button type="button" class="btn btn-secondary" onclick="ProgressModule.closeUploadModal()">취소</button>
+              <button type="button" class="btn btn-primary" onclick="ProgressModule.handleSyllabusTextImport()">진도표 반영</button>
             </div>
           </div>
         </div>

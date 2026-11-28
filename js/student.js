@@ -318,6 +318,10 @@ const StudentModule = {
               ${App.escapeHtml(currentUser.grade || '2')}-${App.escapeHtml(currentUser.classNum || '1')} ${App.escapeHtml(currentUser.name)}
             </span>
             ${embedUrl ? `
+              <button type="button" class="immersive-tool-btn" onclick="StudentModule.reloadActivityIframe()" title="최신 수정사항 새로고침">
+                ${Icons.refresh}
+                <span class="hide-xs">새로고침</span>
+              </button>
               <a class="immersive-tool-btn" href="${App.escapeHtml(embedUrl)}" target="_blank" rel="noopener" title="새 브라우저 탭에서 단독 실행">
                 <span class="hide-xs">새 탭 열기</span>
                 ${Icons.external}
@@ -391,6 +395,17 @@ const StudentModule = {
         }, '*');
       }
     } catch (e) {}
+  },
+
+  reloadActivityIframe() {
+    const iframe = document.getElementById('math-app-iframe');
+    if (!iframe) return;
+    const allActivities = typeof TeacherModule !== 'undefined' ? TeacherModule.getActivities() : [];
+    const activeAct = allActivities.find(a => String(a.id) === String(this.activeActivityId));
+    if (activeAct && activeAct.url) {
+      iframe.src = App.buildEmbedUrl(activeAct.url, this.getCurrentStudent(), true);
+      App.toast('최신 탐구 화면으로 새로고침했습니다.');
+    }
   },
 
   initCanvas() {

@@ -93,12 +93,19 @@ const App = {
     }, 2600);
   },
 
-  buildEmbedUrl(rawUrl, userOverride) {
+  buildEmbedUrl(rawUrl, userOverride, forceTimestamp = true) {
     if (!rawUrl) return '';
+    let cleanUrl = String(rawUrl).trim();
+    if (typeof CloudDB !== 'undefined' && CloudDB.getFreshActivityUrl) {
+      cleanUrl = CloudDB.getFreshActivityUrl(cleanUrl, forceTimestamp);
+    }
     const u = userOverride || AppState.currentUser;
     try {
-      const parsed = new URL(rawUrl, window.location.href);
+      const parsed = new URL(cleanUrl, window.location.href);
       parsed.searchParams.set('lms_embed', '1');
+      if (forceTimestamp) {
+        parsed.searchParams.set('_t', String(Date.now()));
+      }
       if (u && u.id) {
         parsed.searchParams.set('lms_uid', String(u.id));
         parsed.searchParams.set('lms_name', String(u.name || ''));
@@ -108,7 +115,7 @@ const App = {
       }
       return parsed.toString();
     } catch (e) {
-      return rawUrl;
+      return cleanUrl;
     }
   },
 

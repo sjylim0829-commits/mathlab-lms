@@ -528,7 +528,7 @@ const CloudDB = {
     const defaultActivities = [
       {
         id: 'act-default-circumcenter',
-        title: '📐 [2학년] 삼각형의 외심 (Circumcenter) 탐구 웹앱',
+        title: '[2학년] 삼각형의 외심 (Circumcenter) 탐구',
         grade: '2학년전용',
         targetGrade: '2',
         url: 'activities/circumcenter-app/index.html',

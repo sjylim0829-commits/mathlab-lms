@@ -360,10 +360,15 @@ const TeacherModule = {
                   <div>
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
                       <span class="badge badge-accent">${App.escapeHtml(act.grade || '공통')}</span>
-                      <button type="button" class="btn btn-sm btn-danger-soft" onclick="TeacherModule.deleteActivity('${App.escapeHtml(act.id)}')" title="과제 삭제">
-                        ${Icons.trash}
-                        <span>삭제</span>
-                      </button>
+                      <div style="display: flex; gap: 6px;">
+                        <button type="button" class="btn btn-sm btn-secondary" onclick="TeacherModule.openEditModal('${App.escapeHtml(act.id)}')" title="과제 정보 수정">
+                          <span>수정</span>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger-soft" onclick="TeacherModule.deleteActivity('${App.escapeHtml(act.id)}')" title="과제 삭제">
+                          ${Icons.trash}
+                          <span>삭제</span>
+                        </button>
+                      </div>
                     </div>
                     <h3 style="font-size: 1.04rem; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">
                       ${App.escapeHtml(act.title)}
@@ -391,6 +396,44 @@ const TeacherModule = {
             }).join('')}
           </div>
         `}
+
+        <!-- Activity Edit Modal -->
+        <div id="activity-edit-modal" class="modal-overlay" role="dialog" aria-modal="true">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h3 style="font-size: 1.05rem; font-weight: 700;">탐구 과제 정보 수정</h3>
+              <button type="button" class="close-btn" onclick="TeacherModule.closeEditModal()" aria-label="닫기">×</button>
+            </div>
+            <form onsubmit="TeacherModule.handleUpdateActivity(event)">
+              <input type="hidden" id="edit-act-id">
+              <div class="form-group">
+                <label class="form-label" for="edit-title-input">과제 제목</label>
+                <input type="text" id="edit-title-input" class="input-control" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="edit-grade-select">배포 대상 학년</label>
+                <select id="edit-grade-select" class="input-control">
+                  <option value="1">1학년 전용</option>
+                  <option value="2">2학년 전용</option>
+                  <option value="3">3학년 전용</option>
+                  <option value="all">전체 학년 공통</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="edit-url-input">웹앱 URL 주소</label>
+                <input type="url" id="edit-url-input" class="input-control" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="edit-desc-input">학생 안내 문구</label>
+                <input type="text" id="edit-desc-input" class="input-control">
+              </div>
+              <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+                <button type="button" class="btn btn-secondary" onclick="TeacherModule.closeEditModal()">취소</button>
+                <button type="submit" class="btn btn-primary">변경사항 저장</button>
+              </div>
+            </form>
+          </div>
+        </div>
       </div>
     `;
   },
@@ -416,12 +459,12 @@ const TeacherModule = {
     document.getElementById('edit-url-input').value = act.url || '';
     document.getElementById('edit-desc-input').value = act.desc || '';
 
-    modal.style.display = 'flex';
+    modal.classList.add('active');
   },
 
   closeEditModal() {
     const modal = document.getElementById('activity-edit-modal');
-    if (modal) modal.style.display = 'none';
+    if (modal) modal.classList.remove('active');
   },
 
   async handleUpdateActivity(e) {
@@ -433,7 +476,7 @@ const TeacherModule = {
     const desc = document.getElementById('edit-desc-input').value.trim();
 
     if (!title || !url) {
-      alert('활동 제목과 모듈 URL을 입력해 주세요.');
+      App.toast('과제 제목과 웹앱 URL을 입력해 주세요.', 'error');
       return;
     }
 
@@ -469,8 +512,7 @@ const TeacherModule = {
       mainView.innerHTML = this.renderActivityBuilder();
     }
 
-    this.reloadActivityIframe(true);
-    alert(`🎉 [탐구 활동 수정 완료]\n\n제목: ${title}\n\n수정사항이 즉시 반영되었습니다.`);
+    App.toast(`'${title}' 과제 정보가 수정되었습니다.`);
   },
 
   handleRegisterEmbeddedActivity(e) {
@@ -589,6 +631,10 @@ const TeacherModule = {
             <span class="immersive-title">${App.escapeHtml(act.title)}</span>
           </div>
           <div class="immersive-bar-right">
+            <button type="button" class="immersive-tool-btn" onclick="TeacherModule.reloadPreviewIframe()" title="최신 수정사항 새로고침">
+              ${Icons.refresh}
+              <span class="hide-xs">새로고침</span>
+            </button>
             <a class="immersive-tool-btn" href="${App.escapeHtml(embedUrl)}" target="_blank" rel="noopener">
               <span class="hide-xs">새 탭 열기</span>
               ${Icons.external}
@@ -602,6 +648,7 @@ const TeacherModule = {
 
         <div class="immersive-body">
           <iframe
+            id="teacher-preview-iframe"
             class="immersive-iframe"
             src="${App.escapeHtml(embedUrl)}"
             title="${App.escapeHtml(act.title)}"
@@ -610,6 +657,16 @@ const TeacherModule = {
         </div>
       </section>
     `;
+  },
+
+  reloadPreviewIframe() {
+    const iframe = document.getElementById('teacher-preview-iframe');
+    if (!iframe || !this.previewActivityId) return;
+    const act = this.getActivities().find(a => String(a.id) === String(this.previewActivityId));
+    if (act && act.url) {
+      iframe.src = App.buildEmbedUrl(act.url, AppState.currentUser, true);
+      App.toast('최신 탐구 화면으로 새로고침했습니다.');
+    }
   },
 
   // 3. Submissions & Student Roster

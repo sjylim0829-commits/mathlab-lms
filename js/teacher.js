@@ -402,6 +402,77 @@ const TeacherModule = {
     }
   },
 
+  openEditModal(actId) {
+    const activities = this.getActivities();
+    const act = activities.find(a => String(a.id) === String(actId));
+    if (!act) return;
+
+    const modal = document.getElementById('activity-edit-modal');
+    if (!modal) return;
+
+    document.getElementById('edit-act-id').value = act.id;
+    document.getElementById('edit-title-input').value = act.title || '';
+    document.getElementById('edit-grade-select').value = act.targetGrade || 'all';
+    document.getElementById('edit-url-input').value = act.url || '';
+    document.getElementById('edit-desc-input').value = act.desc || '';
+
+    modal.style.display = 'flex';
+  },
+
+  closeEditModal() {
+    const modal = document.getElementById('activity-edit-modal');
+    if (modal) modal.style.display = 'none';
+  },
+
+  async handleUpdateActivity(e) {
+    e.preventDefault();
+    const id = document.getElementById('edit-act-id').value;
+    const title = document.getElementById('edit-title-input').value.trim();
+    const targetGrade = document.getElementById('edit-grade-select').value;
+    const url = document.getElementById('edit-url-input').value.trim();
+    const desc = document.getElementById('edit-desc-input').value.trim();
+
+    if (!title || !url) {
+      alert('활동 제목과 모듈 URL을 입력해 주세요.');
+      return;
+    }
+
+    let gradeLabel = '전체학년공통';
+    if (targetGrade === '1') gradeLabel = '1학년전용';
+    else if (targetGrade === '2') gradeLabel = '2학년전용';
+    else if (targetGrade === '3') gradeLabel = '3학년전용';
+
+    const updatedAct = {
+      id: id,
+      title: title,
+      grade: gradeLabel,
+      targetGrade: targetGrade,
+      url: url,
+      desc: desc,
+      type: 'gas'
+    };
+
+    if (typeof CloudDB !== 'undefined' && CloudDB.updateActivity) {
+      await CloudDB.updateActivity(updatedAct);
+    } else {
+      const activities = this.getActivities();
+      const idx = activities.findIndex(a => String(a.id) === String(id));
+      if (idx >= 0) activities[idx] = updatedAct;
+      this.saveActivities(activities);
+    }
+
+    this.closeEditModal();
+    this.activeActivityId = id;
+
+    const mainView = document.getElementById('teacher-main-view');
+    if (mainView) {
+      mainView.innerHTML = this.renderActivityBuilder();
+    }
+
+    this.reloadActivityIframe(true);
+    alert(`🎉 [탐구 활동 수정 완료]\n\n제목: ${title}\n\n수정사항이 즉시 반영되었습니다.`);
+  },
+
   handleRegisterEmbeddedActivity(e) {
     e.preventDefault();
     const title = document.getElementById('embed-title-input').value.trim();
@@ -450,7 +521,7 @@ const TeacherModule = {
   deleteActivity(actId) {
     if (!confirm('이 탐구 과제를 목록에서 삭제하시겠습니까?')) return;
     const activities = this.getActivities();
-    const updated = activities.filter(a => a.id !== actId);
+    const updated = activities.filter(a => String(a.id) !== String(actId));
     this.saveActivities(updated);
 
     if (this.activeActivityId === actId) {

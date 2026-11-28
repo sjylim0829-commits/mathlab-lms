@@ -460,12 +460,42 @@ const CloudDB = {
   // ----------------------------------------------------
   // Registered Inquiry Activities (registered_activities)
   // ----------------------------------------------------
+  getFreshActivityUrl(url, forceTimestamp = false) {
+    if (!url || typeof url !== 'string') return '';
+    let cleanUrl = url.trim();
+    if (!cleanUrl) return '';
+
+    // Handle local paths or file:// paths by mapping to relative project paths
+    if (cleanUrl.startsWith('C:') || cleanUrl.startsWith('file:///')) {
+      if (cleanUrl.includes('circumcenter-app')) {
+        cleanUrl = 'activities/circumcenter-app/index.html';
+      }
+    }
+
+    try {
+      const dummyBase = 'https://curlymath.local';
+      const isRelative = !cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://');
+      const parsed = new URL(cleanUrl, dummyBase);
+
+      // Append or refresh timestamp to bypass browser iframe caching
+      parsed.searchParams.set('_t', Date.now().toString());
+
+      if (isRelative) {
+        return parsed.pathname.replace(/^\//, '') + parsed.search + parsed.hash;
+      }
+      return parsed.toString();
+    } catch (e) {
+      const separator = cleanUrl.includes('?') ? '&' : '?';
+      return cleanUrl + separator + '_t=' + Date.now();
+    }
+  },
+
   async fetchRegisteredActivities() {
     const sb = this.getSupabase();
     if (sb) {
       try {
         const { data, error } = await sb.from('registered_activities').select('*').order('created_at', { ascending: false });
-        if (!error && Array.isArray(data)) {
+        if (!error && Array.isArray(data) && data.length > 0) {
           const mapped = data.map(act => ({
             id: act.id,
             title: act.title,
@@ -486,10 +516,30 @@ const CloudDB = {
     }
     try {
       const cached = localStorage.getItem('mathlab_registered_activities');
-      return cached ? JSON.parse(cached) : [];
-    } catch(e) {
-      return [];
-    }
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch(e) {}
+
+    // Default fallback starter activities
+    const defaultActivities = [
+      {
+        id: 'act-default-circumcenter',
+        title: '📐 [2학년] 삼각형의 외심 (Circumcenter) 탐구 웹앱',
+        grade: '2학년전용',
+        targetGrade: '2',
+        url: 'activities/circumcenter-app/index.html',
+        desc: '세 변의 수직이등분선의 교점인 외심의 성질과 삼각형 종류별 외심 위치를 실시간 시뮬레이션으로 탐구합니다.',
+        type: 'gas'
+      }
+    ];
+    try {
+      localStorage.setItem('mathlab_registered_activities', JSON.stringify(defaultActivities));
+    } catch(e) {}
+    return defaultActivities;
   },
 
   async registerActivity(actData) {
@@ -525,6 +575,47 @@ const CloudDB = {
         }
       } catch (err) {
         console.warn('[CloudDB] registerActivity error:', err);
+      }
+    }
+  },
+
+  async updateActivity(actData) {
+    if (!actData || !actData.id || !actData.title || !actData.url) return;
+
+    // Update in local cache in place
+    try {
+      const cached = localStorage.getItem('mathlab_registered_activities');
+      let list = cached ? JSON.parse(cached) : [];
+      const idx = list.findIndex(a => a.id === actData.id);
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], ...actData };
+      } else {
+        list.unshift(actData);
+      }
+      localStorage.setItem('mathlab_registered_activities', JSON.stringify(list));
+    } catch(e) {}
+
+    // Update in Supabase Cloud DB
+    const sb = this.getSupabase();
+    if (sb) {
+      try {
+        const payload = {
+          id: actData.id,
+          title: actData.title,
+          grade: actData.grade || '전체학년공통',
+          target_grade: actData.targetGrade || 'all',
+          url: actData.url,
+          description: actData.desc || '',
+          activity_type: actData.type || 'gas'
+        };
+        const { error } = await sb.from('registered_activities').upsert(payload);
+        if (!error) {
+          console.log('⚡ [Supabase Cloud DB] Registered activity updated:', actData.id);
+        } else {
+          console.warn('[CloudDB] Supabase updateActivity error:', error);
+        }
+      } catch (err) {
+        console.warn('[CloudDB] updateActivity error:', err);
       }
     }
   },

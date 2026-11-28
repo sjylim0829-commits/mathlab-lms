@@ -55,8 +55,11 @@
 
 ## 📐 5. 탐구 활동 센터 (Activity Registry Catalog & Canvas Explorer)
 
-1. **등록된 탐구활동 목록 선택 시스템 (Activity Catalog System)**:
-   - `mathlab_registered_activities` (`localStorage`) 기반 목록 저장 및 연동
+1. **등록된 탐구활동 목록 선택 & 수정 & 캐시 우회 시스템 (Activity Catalog & Live Edit System)**:
+   - `mathlab_registered_activities` (`localStorage`) 및 Supabase `registered_activities` 클라우드 DB 실시간 양방향 연동
+   - **실시간 수정(Edit) 모달 지원**: 교사 화면에서 각 탐구활동 카드의 `✏️ 수정` 버튼을 통해 제목, 대상 학년, 모듈 URL 주소, 설명을 언제든지 즉시 수정 및 클라우드 동기화
+   - **동적 `<iframe>` 캐시 우회(Cache-Busting) 엔진**: `CloudDB.getFreshActivityUrl()`을 통해 `_t=${Date.now()}` 타임스탬프를 동적으로 부착하여 소스코드 수정 시 브라우저 정적 캐시를 우회하고 항상 최신 수정본을 페치
+   - **강제 새로고침 도구**: 교사 및 학생 탐구실 상단에 `🔄 최신 수정사항 새로고침` 버튼 제공
    - **Redbook 제작 웹 앱 2종 통합 연동 완료**:
      1) `📘 [2학년] 이등변삼각형 & 직각삼각형의 합동 탐구 (Redbook 웹 앱)`
      2) `📐 [2학년] 삼각형의 외심 (Circumcenter) 탐구 (Redbook 웹 앱)`

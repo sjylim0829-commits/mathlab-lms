@@ -498,9 +498,11 @@ const App = {
             </div>
 
             <form id="signup-form" onsubmit="App.handleSignup(event)">
+              <div id="signup-error-banner" style="display: none; margin-bottom: 14px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--danger-soft); border: 1px solid var(--danger-border); color: var(--danger); font-size: 0.83rem; line-height: 1.45;"></div>
+
               <div class="form-group">
-                <label class="form-label" for="signup-id">학번 (5자리 숫자)</label>
-                <input type="text" id="signup-id" class="input-control" inputmode="numeric" required placeholder="예: 20328 (2학년 3반 28번)">
+                <label class="form-label" for="signup-id">학번 (5자리 숫자: 1·2·3학년)</label>
+                <input type="text" id="signup-id" class="input-control" inputmode="numeric" maxlength="5" required oninput="App.syncSignupFieldsFromId(this.value)" placeholder="예: 10101, 20328, 30215">
               </div>
 
               <div class="form-group">
@@ -540,7 +542,7 @@ const App = {
 
               <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px;">
                 <button type="button" class="btn btn-secondary" onclick="App.closeSignupModal()">취소</button>
-                <button type="submit" class="btn btn-primary">등록 및 시작하기</button>
+                <button type="submit" id="signup-submit-btn" class="btn btn-primary">등록 및 시작하기</button>
               </div>
             </form>
           </div>
@@ -557,12 +559,45 @@ const App = {
     }
   },
 
+  showSignupError(msg) {
+    const el = document.getElementById('signup-error-banner');
+    if (el) {
+      el.textContent = msg || '';
+      el.style.display = msg ? 'block' : 'none';
+    }
+  },
+
+  syncSignupFieldsFromId(rawVal) {
+    const clean = String(rawVal || '').replace(/\D/g, '').slice(0, 5);
+    const idEl = document.getElementById('signup-id');
+    if (idEl && idEl.value !== clean) {
+      idEl.value = clean;
+    }
+    this.showSignupError('');
+    if (clean.length >= 1) {
+      const g = clean.charAt(0);
+      const gradeEl = document.getElementById('signup-grade');
+      if (gradeEl && (g === '1' || g === '2' || g === '3')) {
+        gradeEl.value = g;
+      }
+    }
+    if (clean.length >= 3) {
+      const cls = parseInt(clean.slice(1, 3), 10);
+      const classEl = document.getElementById('signup-class');
+      if (classEl && cls >= 1 && cls <= 8) {
+        classEl.value = String(cls);
+      }
+    }
+  },
+
   openSignupModal() {
+    this.showSignupError('');
     const modal = document.getElementById('signup-modal');
     if (modal) modal.classList.add('active');
   },
 
   closeSignupModal() {
+    this.showSignupError('');
     const modal = document.getElementById('signup-modal');
     if (modal) modal.classList.remove('active');
   },
@@ -574,21 +609,84 @@ const App = {
     const grade = document.getElementById('signup-grade').value;
     const classNum = document.getElementById('signup-class').value;
     const password = document.getElementById('signup-pw').value.trim();
+    const submitBtn = document.getElementById('signup-submit-btn');
+
+    this.showSignupError('');
 
     if (!id || !name || !password) {
-      this.toast('모든 항목을 입력해 주세요.', 'error');
+      const msg = '모든 항목을 입력해 주세요.';
+      this.showSignupError(msg);
+      this.toast(msg, 'error');
       return;
     }
 
-    const newStudent = { id, name, grade, classNum, password };
-    await CloudDB.registerStudent(newStudent);
+    if (!/^[1-3][0-9]{4}$/.test(id)) {
+      const msg = '학번은 1~3학년 5자리 숫자로 입력해 주세요. (예: 10101, 20328, 30215)';
+      this.showSignupError(msg);
+      this.toast(msg, 'error');
+      return;
+    }
 
-    AppState.demoStudents = [newStudent, ...AppState.demoStudents.filter(s => String(s.id) !== id)];
-    this.saveUserSession({ id, name, grade, classNum, role: 'student' });
+    if (id.charAt(0) !== String(grade)) {
+      const msg = `입력한 학번(${id})은 ${id.charAt(0)}학년입니다. 학년 선택을 확인해 주세요.`;
+      this.showSignupError(msg);
+      this.toast(msg, 'error');
+      return;
+    }
 
-    this.closeSignupModal();
-    this.renderAppShell();
-    this.toast(`${name} 학생 계정이 등록되었습니다.`);
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '등록 중...';
+    }
+
+    try {
+      const newStudent = { id, name, grade, classNum, password };
+      const res = await CloudDB.registerStudent(newStudent);
+
+      if (!res || !res.success) {
+        const msg = (res && res.message) || '계정 등록에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+        this.showSignupError(msg);
+        this.toast(msg, 'error');
+        return;
+      }
+
+      const registeredUser = res.user || {
+        id,
+        name,
+        grade: String(grade),
+        classNum: String(classNum),
+        role: 'student',
+        authProvider: 'firebase_claims'
+      };
+
+      const cachedEntry = {
+        id: registeredUser.id,
+        name: registeredUser.name,
+        grade: String(registeredUser.grade),
+        classNum: String(registeredUser.classNum),
+        password: password,
+        status: 'in-progress',
+        score: 0
+      };
+      AppState.demoStudents = [cachedEntry, ...AppState.demoStudents.filter(s => String(s.id) !== registeredUser.id)];
+      this.saveUserSession({
+        id: registeredUser.id,
+        name: registeredUser.name,
+        grade: String(registeredUser.grade),
+        classNum: String(registeredUser.classNum),
+        role: 'student',
+        authProvider: 'firebase_claims'
+      });
+
+      this.closeSignupModal();
+      this.renderAppShell();
+      this.toast(`${registeredUser.name} 학생(${registeredUser.grade}학년 ${registeredUser.classNum}반) 계정이 Firebase에 등록되었습니다.`);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '등록 및 시작하기';
+      }
+    }
   },
 
   async handleLogin(e) {
@@ -619,6 +717,33 @@ const App = {
     }
 
     try {
+      // 2. Primary All-Grade (1, 2, 3) Student Authentication via Firebase Cloud Function `authG1`
+      if (typeof CloudDB !== 'undefined' && typeof CloudDB.authenticateStudentFirebase === 'function') {
+        const fbRes = await CloudDB.authenticateStudentFirebase(inputId, inputPw);
+        if (fbRes && fbRes.ok && fbRes.user) {
+          const u = fbRes.user;
+          this.saveUserSession({
+            id: String(u.id).trim(),
+            name: String(u.name).trim(),
+            grade: String(u.grade || '1'),
+            classNum: String(u.classNum || '1'),
+            role: u.role || 'student',
+            authProvider: 'firebase_claims'
+          });
+          this.renderAppShell();
+          return;
+        }
+        if (fbRes && fbRes.definitive) {
+          if (fbRes.errorType === 'not_found') {
+            this.showLoginError('등록되지 않은 학번입니다. 아래 [학생 계정 등록] 버튼으로 먼저 가입해 주세요.');
+          } else {
+            this.showLoginError(fbRes.message || '학번 또는 비밀번호가 일치하지 않습니다.');
+          }
+          return;
+        }
+      }
+
+      // 3. Offline / Network-failure fallback to cached Supabase student list
       let found = AppState.demoStudents.find(
         s => String(s.id).trim() === inputId && String(s.password).trim() === inputPw
       );

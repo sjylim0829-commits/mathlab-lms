@@ -1,9 +1,14 @@
 /**
- * Math LMS - Master Cloud Database Sync Engine (Supabase PostgreSQL + Fallback)
+ * Math LMS - Master Cloud Database Sync Engine (Firebase All-Grade Auth + Supabase Sync)
  * Live URL: https://curlymath.vercel.app
  */
 
-// 🔑 Supabase Project Credentials
+// 🔥 Firebase Cloud Functions v2 (Seoul asia-northeast3 — All Grades 1, 2, 3 Primary Auth & Signup)
+const FIREBASE_AUTH_URL = 'https://asia-northeast3-redbook-math-lms.cloudfunctions.net/authG1';
+const FIREBASE_REGISTER_URL = 'https://asia-northeast3-redbook-math-lms.cloudfunctions.net/registerStudent';
+const FIREBASE_TIMEOUT_MS = 12000;
+
+// 🔑 Supabase Project Credentials (Teacher Analytics & Legacy Mirror)
 const SUPABASE_URL = 'https://agcmetuneycqzhvshmoe.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_r_0ZhunAe99ftol-JqL5qg_ADZ1BH_X';
 
@@ -237,27 +242,129 @@ const CloudDB = {
     return localList;
   },
 
-  // Post new student registration to Supabase Cloud DB
+  // --- Firebase Cloud Function Helper (Timeout + Single Transient Retry) ---
+  async _postFirebaseEndpoint(url, payload) {
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FIREBASE_TIMEOUT_MS);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        const data = await res.json().catch(() => null);
+        if (res.ok && data && data.success) {
+          return { ok: true, status: res.status, data };
+        }
+        // Definitive client response (400 / 401 / 404 / 409 / 429): do not retry
+        if (res.status >= 400 && res.status < 500 && res.status !== 408) {
+          return {
+            ok: false,
+            definitive: true,
+            status: res.status,
+            errorType: (data && data.errorType) || (res.status === 409 ? 'already_exists' : 'client_error'),
+            message: (data && data.message) || '요청을 처리할 수 없습니다. 입력 내용을 확인해 주세요.'
+          };
+        }
+        lastErr = new Error((data && data.message) || `HTTP ${res.status}`);
+      } catch (err) {
+        clearTimeout(timer);
+        lastErr = err;
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 450));
+      }
+    }
+    return {
+      ok: false,
+      definitive: false,
+      status: 0,
+      errorType: 'network',
+      message: '인증 서버 응답이 지연되고 있습니다. 와이파이 연결을 확인한 뒤 잠시 후 다시 시도해 주세요.',
+      error: lastErr
+    };
+  },
+
+  // Authenticate Grade 1, 2, or 3 student against Firebase Cloud Function `authG1`
+  async authenticateStudentFirebase(studentId, password) {
+    const cleanId = String(studentId || '').trim();
+    const cleanPw = String(password || '').trim();
+    if (!cleanId || !cleanPw) {
+      return { ok: false, definitive: true, errorType: 'invalid_input', message: '학번과 비밀번호를 모두 입력해 주세요.' };
+    }
+    const res = await this._postFirebaseEndpoint(FIREBASE_AUTH_URL, {
+      mode: 'auto',
+      studentId: cleanId,
+      password: cleanPw
+    });
+    if (res.ok && res.data && res.data.user) {
+      return {
+        ok: true,
+        user: res.data.user,
+        customToken: res.data.customToken || null,
+        message: res.data.message || `환영합니다, ${res.data.user.name}님!`
+      };
+    }
+    return res;
+  },
+
+  // Post new Grade 1, 2, or 3 student registration to Firebase (primary) + non-blocking Supabase mirror
   async registerStudent(newStudent) {
-    if (!newStudent || !newStudent.id) return;
+    if (!newStudent || !newStudent.id) {
+      return { success: false, errorType: 'invalid_input', message: '학번을 입력해 주세요.' };
+    }
 
     const cleanStudent = {
       id: String(newStudent.id).trim(),
-      name: String(newStudent.name).trim(),
-      grade: Number(newStudent.grade || 1),
+      name: String(newStudent.name || '').trim(),
+      grade: Number(newStudent.grade || String(newStudent.id).trim().charAt(0) || 1),
       class_num: Number(newStudent.classNum || 1),
-      password: String(newStudent.password).trim(),
+      password: String(newStudent.password || '').trim(),
       created_at: new Date().toISOString()
     };
 
-    // Save to local cache
-    const localList = this.getStudentsFromLocal();
-    const idx = localList.findIndex(s => String(s.id) === cleanStudent.id);
-    const localObj = {
+    // 1. Authoritative registration on Firebase Cloud Function `registerStudent`
+    //    (Atomically writes `students/{id}`, `rosters/grade{g}`, plus `g1_*` for Grade 1, and blocks duplicate IDs with HTTP 409)
+    const fbRes = await this._postFirebaseEndpoint(FIREBASE_REGISTER_URL, {
+      id: cleanStudent.id,
+      name: cleanStudent.name,
+      grade: cleanStudent.grade,
+      classNum: cleanStudent.class_num,
+      password: cleanStudent.password
+    });
+
+    if (!fbRes.ok) {
+      return {
+        success: false,
+        errorType: fbRes.errorType || 'register_failed',
+        message: fbRes.message || '계정 등록 중 오류가 발생했습니다.'
+      };
+    }
+
+    const canonicalUser = (fbRes.data && fbRes.data.user) ? fbRes.data.user : {
       id: cleanStudent.id,
       name: cleanStudent.name,
       grade: String(cleanStudent.grade),
       classNum: String(cleanStudent.class_num),
+      role: 'student',
+      authProvider: 'firebase_claims'
+    };
+
+    // 2. Update local cache only AFTER authoritative Firebase registration succeeds
+    const localList = this.getStudentsFromLocal();
+    const idx = localList.findIndex(s => String(s.id) === canonicalUser.id);
+    const localObj = {
+      id: canonicalUser.id,
+      name: canonicalUser.name,
+      grade: String(canonicalUser.grade),
+      classNum: String(canonicalUser.classNum),
       password: cleanStudent.password,
       status: 'in-progress',
       score: 0,
@@ -271,28 +378,37 @@ const CloudDB = {
     }
     this.saveStudentsToLocal(localList);
 
-    // Save to Supabase
+    // 3. Non-blocking mirror to Supabase so legacy Monday LMS teacher roster views stay in sync
     const sb = this.getSupabase();
     if (sb) {
       try {
-        const { error } = await sb.from('students').upsert(cleanStudent);
-        if (!error) {
-          console.log('⚡ [Supabase Cloud DB] Student registered:', cleanStudent.name);
-          return;
-        }
+        const sbMirror = sb.from('students').upsert({
+          id: canonicalUser.id,
+          name: canonicalUser.name,
+          grade: Number(canonicalUser.grade),
+          class_num: Number(canonicalUser.classNum),
+          password: cleanStudent.password,
+          created_at: cleanStudent.created_at
+        }).then(({ error }) => {
+          if (error) console.warn('[CloudDB] Supabase mirror warning:', error);
+          else console.log('⚡ [Supabase Mirror] Synced registered student:', canonicalUser.id);
+        }).catch((err) => {
+          console.warn('[CloudDB] Supabase mirror error:', err);
+        });
+        // Wait at most 2.5s for mirror without ever failing Firebase-verified signup
+        await Promise.race([sbMirror, new Promise((r) => setTimeout(r, 2500))]);
       } catch (err) {
-        console.warn('[CloudDB] Supabase register error:', err);
+        console.warn('[CloudDB] Supabase mirror exception:', err);
       }
     }
 
-    // Fallback save to Google Sheets GAS
-    try {
-      await fetch(GOOGLE_SHEETS_SCRIPT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...localObj, type: 'student' })
-      });
-    } catch (err) {}
+    console.log('🔥 [Firebase Cloud DB] Student registered (Grade ' + canonicalUser.grade + '):', canonicalUser.id, canonicalUser.name);
+    return {
+      success: true,
+      user: canonicalUser,
+      customToken: (fbRes.data && fbRes.data.customToken) || null,
+      message: (fbRes.data && fbRes.data.message) || `${canonicalUser.name} 학생 계정이 등록되었습니다.`
+    };
   },
 
   // Post student activity exploration result

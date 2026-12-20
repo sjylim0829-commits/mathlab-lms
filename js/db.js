@@ -20,6 +20,157 @@ const LOCAL_STORAGE_KEY_PROGRESS = 'mathlab_progress_cache';
 const LOCAL_STORAGE_KEY_CURRICULUM = 'mathlab_curriculum_cache';
 const LOCAL_STORAGE_KEY_SUBMISSIONS = 'mathlab_submissions_cache';
 
+const REDBOOK_PAGES_BASE_URL = 'https://sjylim0829-commits.github.io/redbook-math-app/';
+
+const OFFICIAL_UNIT_ACTIVITIES = [
+  // 중학교 1학년 (1~8단원 · YBM 2022 개정)
+  {
+    id: 'act-g1-u1',
+    title: '[1학년] 1. 소인수분해',
+    grade: '1학년전용',
+    targetGrade: '1',
+    url: REDBOOK_PAGES_BASE_URL + 'g1_unit1_prime.html',
+    desc: '에라토스테네스의 체, 거듭제곱과 소인수분해 트리, 최대공약수·최소공배수 (62개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g1-u2',
+    title: '[1학년] 2. 정수와 유리수',
+    grade: '1학년전용',
+    targetGrade: '1',
+    url: REDBOOK_PAGES_BASE_URL + 'g1_unit2_integers.html',
+    desc: '수직선과 절댓값, 대소 관계, 셈돌 모델 기반 사칙계산과 혼합계산 (79개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g1-u3',
+    title: '[1학년] 3. 문자와 식',
+    grade: '1학년전용',
+    targetGrade: '1',
+    url: REDBOOK_PAGES_BASE_URL + 'g1_unit3_expressions.html',
+    desc: '문자의 사용과 식의 값, 대수 타일 일차식 계산, 양팔 저울 일차방정식 풀이와 활용 (74개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g1-u4',
+    title: '[1학년] 4. 좌표평면과 그래프',
+    grade: '1학년전용',
+    targetGrade: '1',
+    url: REDBOOK_PAGES_BASE_URL + 'g1_coordinate.html',
+    desc: '순서쌍과 사분면, 실생활 그래프 해석, 정비례 직선과 반비례 곡선 탐구 (59개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g1-u5',
+    title: '[1학년] 5. 도형의 기초',
+    grade: '1학년전용',
+    targetGrade: '1',
+    url: REDBOOK_PAGES_BASE_URL + 'g1_ch5_geometry_base.html',
+    desc: '점·선·면과 각, 평면·공간의 위치 관계, 평행선, 기본 작도와 삼각형의 합동 (82개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g1-u6',
+    title: '[1학년] 6. 평면도형',
+    grade: '1학년전용',
+    targetGrade: '1',
+    url: REDBOOK_PAGES_BASE_URL + 'g1_ch6_plane_figures.html',
+    desc: '다각형의 내각·외각의 합과 대각선 개수, 원과 부채꼴의 호의 길이·넓이 (70개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g1-u7',
+    title: '[1학년] 7. 입체도형',
+    grade: '1학년전용',
+    targetGrade: '1',
+    url: REDBOOK_PAGES_BASE_URL + 'g1_ch7_solid_figures.html',
+    desc: '다면체·정다면체 3D 회전과 전개도, 회전체 단면, 기둥·뿔·구의 겉넓이와 부피 (63개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g1-u8',
+    title: '[1학년] 8. 자료의 정리와 해석',
+    grade: '1학년전용',
+    targetGrade: '1',
+    url: REDBOOK_PAGES_BASE_URL + 'g1_ch8_statistics.html',
+    desc: '대푯값(평균·중앙값·최빈값), 줄기와 잎 그림, 도수분포표·히스토그램·상대도수 (53개 활동)',
+    type: 'gas'
+  },
+  // 중학교 2학년 (1~8단원 · 동아출판)
+  {
+    id: 'act-g2-u1',
+    title: '[2학년] 1. 유리수와 순환소수',
+    grade: '2학년전용',
+    targetGrade: '2',
+    url: REDBOOK_PAGES_BASE_URL + 'g2_ch1_rational.html',
+    desc: '유리수의 소수 표현, 유한소수·순환소수 판별, 순환소수의 분수 변환 탐구 (53개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g2-u2',
+    title: '[2학년] 2. 식의 계산',
+    grade: '2학년전용',
+    targetGrade: '2',
+    url: REDBOOK_PAGES_BASE_URL + 'g2_ch2_polynomial.html',
+    desc: '지수법칙(합·곱·차·분배), 단항식의 곱셈과 나눗셈, 다항식의 사칙계산 (86개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g2-u3',
+    title: '[2학년] 3. 부등식과 연립방정식',
+    grade: '2학년전용',
+    targetGrade: '2',
+    url: REDBOOK_PAGES_BASE_URL + 'g2_ch3_inequality.html',
+    desc: '부등식의 성질과 일차부등식 풀이·활용, 연립일차방정식의 가감법·대입법과 활용 (83개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g2-u4',
+    title: '[2학년] 4. 일차함수와 그래프',
+    grade: '2학년전용',
+    targetGrade: '2',
+    url: REDBOOK_PAGES_BASE_URL + 'g2_ch4_linear_function.html',
+    desc: '함수의 뜻, 기울기와 절편, 그래프의 성질, 일차함수 식 구하기와 연립방정식 교점 (92개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g2-u5',
+    title: '[2학년] 5. 삼각형의 성질',
+    grade: '2학년전용',
+    targetGrade: '2',
+    url: REDBOOK_PAGES_BASE_URL + 'g2_geometry.html',
+    desc: '이등변삼각형의 성질과 조건, 직각삼각형의 RHA·RHS 합동, 삼각형의 외심과 내심 (59개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g2-u6',
+    title: '[2학년] 6. 사각형의 성질',
+    grade: '2학년전용',
+    targetGrade: '2',
+    url: REDBOOK_PAGES_BASE_URL + 'g2_ch6_quadrilateral.html',
+    desc: '평행사변형의 성질과 조건, 직사각형·마름모·정사각형·등변사다리꼴과 등적변형 (59개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g2-u7',
+    title: '[2학년] 7. 도형의 닮음과 피타고라스 정리',
+    grade: '2학년전용',
+    targetGrade: '2',
+    url: REDBOOK_PAGES_BASE_URL + 'g2_ch7_similarity.html',
+    desc: '도형의 닮음과 닮음 조건(SSS·SAS·AA), 평행선과 선분의 길이의 비, 무게중심과 피타고라스 정리 (74개 활동)',
+    type: 'gas'
+  },
+  {
+    id: 'act-g2-u8',
+    title: '[2학년] 8. 경우의 수와 확률',
+    grade: '2학년전용',
+    targetGrade: '2',
+    url: REDBOOK_PAGES_BASE_URL + 'g2_ch8_probability.html',
+    desc: '사건과 경우의 수(합·곱의 법칙), 확률의 뜻과 성질, 확률의 덧셈·곱셈 계산 시뮬레이션 (60개 활동)',
+    type: 'gas'
+  }
+];
+
 let _supabaseInstance = null;
 
 const CloudDB = {
@@ -576,6 +727,47 @@ const CloudDB = {
   // ----------------------------------------------------
   // Registered Inquiry Activities (registered_activities)
   // ----------------------------------------------------
+  getOfficialUnitActivities() {
+    return OFFICIAL_UNIT_ACTIVITIES.map(act => ({ ...act }));
+  },
+
+  extractActivitySortKey(act) {
+    const id = String((act && act.id) || '');
+    const title = String((act && act.title) || '');
+    const tg = String((act && act.targetGrade) || '').trim();
+    const gLabel = String((act && act.grade) || '');
+
+    let gradeRank = 9;
+    if (tg === '1' || gLabel.includes('1학년') || /^act-g1-/i.test(id)) gradeRank = 1;
+    else if (tg === '2' || gLabel.includes('2학년') || /^act-g2-/i.test(id)) gradeRank = 2;
+    else if (tg === '3' || gLabel.includes('3학년') || /^act-g3-/i.test(id)) gradeRank = 3;
+    else if (tg === 'all' || gLabel.includes('전체')) gradeRank = 4;
+
+    let unitNum = 99;
+    const idMatch = id.match(/^act-g[1-3]-u(\d+)$/i);
+    if (idMatch && idMatch[1]) {
+      unitNum = parseInt(idMatch[1], 10);
+    } else {
+      const titleMatch = title.replace(/^\[[^\]]+\]\s*/, '').match(/^(\d+)\s*[.단원]/);
+      if (titleMatch && titleMatch[1]) {
+        unitNum = parseInt(titleMatch[1], 10);
+      }
+    }
+
+    return { gradeRank, unitNum, title };
+  },
+
+  sortActivities(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice().sort((a, b) => {
+      const ka = this.extractActivitySortKey(a);
+      const kb = this.extractActivitySortKey(b);
+      if (ka.gradeRank !== kb.gradeRank) return ka.gradeRank - kb.gradeRank;
+      if (ka.unitNum !== kb.unitNum) return ka.unitNum - kb.unitNum;
+      return ka.title.localeCompare(kb.title, 'ko');
+    });
+  },
+
   getFreshActivityUrl(url, forceTimestamp = false) {
     if (!url || typeof url !== 'string') return '';
     let cleanUrl = url.trim();
@@ -612,7 +804,7 @@ const CloudDB = {
       try {
         const { data, error } = await sb.from('registered_activities').select('*').order('created_at', { ascending: false });
         if (!error && Array.isArray(data) && data.length > 0) {
-          const mapped = data.map(act => ({
+          const mapped = this.sortActivities(data.map(act => ({
             id: act.id,
             title: act.title,
             grade: act.grade,
@@ -620,7 +812,7 @@ const CloudDB = {
             url: act.url,
             desc: act.description || act.desc || '',
             type: act.activity_type || act.type || 'gas'
-          }));
+          })));
           try {
             localStorage.setItem('mathlab_registered_activities', JSON.stringify(mapped));
           } catch(e) {}
@@ -635,27 +827,65 @@ const CloudDB = {
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return this.sortActivities(parsed);
         }
       }
     } catch(e) {}
 
-    // Default fallback starter activities
-    const defaultActivities = [
-      {
-        id: 'act-default-circumcenter',
-        title: '[2학년] 삼각형의 외심 (Circumcenter) 탐구',
-        grade: '2학년전용',
-        targetGrade: '2',
-        url: 'activities/circumcenter-app/index.html',
-        desc: '세 변의 수직이등분선의 교점인 외심의 성질과 삼각형 종류별 외심 위치를 실시간 시뮬레이션으로 탐구합니다.',
-        type: 'gas'
-      }
-    ];
+    // Default fallback catalog: All 16 official Grade 1 & Grade 2 unit web apps
+    const defaultActivities = this.getOfficialUnitActivities();
     try {
       localStorage.setItem('mathlab_registered_activities', JSON.stringify(defaultActivities));
     } catch(e) {}
     return defaultActivities;
+  },
+
+  async syncOfficialUnitActivities() {
+    const catalog = this.getOfficialUnitActivities();
+    let existing = [];
+    try {
+      const cached = localStorage.getItem('mathlab_registered_activities');
+      if (cached) existing = JSON.parse(cached) || [];
+    } catch (e) {}
+
+    const officialIds = new Set(catalog.map(a => a.id));
+    const officialUrls = new Set(catalog.map(a => a.url));
+    const customActs = existing.filter(a =>
+      a && a.id &&
+      !officialIds.has(a.id) &&
+      !officialUrls.has(a.url) &&
+      a.url !== (REDBOOK_PAGES_BASE_URL + 'index.html')
+    );
+
+    const merged = this.sortActivities([...catalog, ...customActs]);
+    try {
+      localStorage.setItem('mathlab_registered_activities', JSON.stringify(merged));
+    } catch (e) {}
+
+    const sb = this.getSupabase();
+    if (sb) {
+      try {
+        const payloads = catalog.map(act => ({
+          id: act.id,
+          title: act.title,
+          grade: act.grade,
+          target_grade: act.targetGrade,
+          url: act.url,
+          description: act.desc,
+          activity_type: act.type || 'gas'
+        }));
+        const { error } = await sb.from('registered_activities').upsert(payloads);
+        if (error) {
+          console.warn('[CloudDB] syncOfficialUnitActivities error:', error);
+          return { success: false, count: catalog.length, error };
+        }
+        return { success: true, count: catalog.length };
+      } catch (err) {
+        console.warn('[CloudDB] syncOfficialUnitActivities exception:', err);
+        return { success: false, count: catalog.length, error: err };
+      }
+    }
+    return { success: true, count: catalog.length, localOnly: true };
   },
 
   async registerActivity(actData) {

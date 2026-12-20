@@ -30,6 +30,7 @@ window.Icons = Icons;
 
 const AppState = {
   currentUser: null,
+  firebaseCustomToken: null,
   demoStudents: []
 };
 
@@ -125,7 +126,35 @@ const App = {
       if (saved) {
         AppState.currentUser = JSON.parse(saved);
       }
+      const savedToken = sessionStorage.getItem('curlymath_fb_custom_token');
+      if (savedToken) {
+        AppState.firebaseCustomToken = savedToken;
+      }
     } catch (e) {}
+  },
+
+  setFirebaseCustomToken(token) {
+    const clean = typeof token === 'string' && token.trim() ? token.trim() : null;
+    AppState.firebaseCustomToken = clean;
+    try {
+      if (clean) {
+        sessionStorage.setItem('curlymath_fb_custom_token', clean);
+      } else {
+        sessionStorage.removeItem('curlymath_fb_custom_token');
+      }
+    } catch (e) {}
+  },
+
+  getFirebaseCustomToken() {
+    if (AppState.firebaseCustomToken) return AppState.firebaseCustomToken;
+    try {
+      const saved = sessionStorage.getItem('curlymath_fb_custom_token');
+      if (saved) {
+        AppState.firebaseCustomToken = saved;
+        return saved;
+      }
+    } catch (e) {}
+    return null;
   },
 
   saveUserSession(user) {
@@ -135,6 +164,7 @@ const App = {
         localStorage.setItem('curlymath_session_user', JSON.stringify(user));
       } else {
         localStorage.removeItem('curlymath_session_user');
+        this.setFirebaseCustomToken(null);
       }
     } catch (e) {}
   },
@@ -180,9 +210,11 @@ const App = {
           role: 'student'
         };
         if (event.source && typeof event.source.postMessage === 'function') {
+          const token = student.role === 'teacher' ? null : this.getFirebaseCustomToken();
           event.source.postMessage({
             type: 'MATH_LMS_INIT_STUDENT',
-            student: student
+            student: student,
+            customToken: token
           }, '*');
         }
       } else if (data.type === 'MATH_LMS_SUBMIT') {
@@ -669,6 +701,7 @@ const App = {
         score: 0
       };
       AppState.demoStudents = [cachedEntry, ...AppState.demoStudents.filter(s => String(s.id) !== registeredUser.id)];
+      this.setFirebaseCustomToken(res.customToken || null);
       this.saveUserSession({
         id: registeredUser.id,
         name: registeredUser.name,
@@ -702,6 +735,7 @@ const App = {
 
     // 1. Teacher Master Account
     if (inputId === 'sjylim' && (inputPw === 'whddbs012' || inputPw === 'whddbs01!')) {
+      this.setFirebaseCustomToken(null);
       this.saveUserSession({
         id: 'sjylim',
         name: '임종윤 교사',
@@ -722,6 +756,7 @@ const App = {
         const fbRes = await CloudDB.authenticateStudentFirebase(inputId, inputPw);
         if (fbRes && fbRes.ok && fbRes.user) {
           const u = fbRes.user;
+          this.setFirebaseCustomToken(fbRes.customToken || null);
           this.saveUserSession({
             id: String(u.id).trim(),
             name: String(u.name).trim(),
@@ -781,7 +816,7 @@ const App = {
     }
   },
 
-  toggleUserRole() {
+  toggleUserRole(previewGrade = '1') {
     if (!AppState.currentUser) return;
     if (AppState.currentUser.role !== 'teacher' && !AppState.currentUser.isRealTeacher) {
       return;
@@ -790,17 +825,19 @@ const App = {
     document.body.classList.remove('immersive-open');
 
     if (AppState.currentUser.role === 'teacher') {
+      const g = String(previewGrade || '1');
       AppState.currentUser = {
-        id: '20328',
-        name: '홍길동',
-        grade: '2',
-        classNum: '3',
+        id: g === '1' ? '10101' : '20101',
+        name: `${g}학년 체험 학생`,
+        grade: g,
+        classNum: '1',
         role: 'student',
         isRealTeacher: true
       };
       if (typeof StudentModule !== 'undefined') {
         StudentModule.activeTab = 'lab';
         StudentModule.isImmersiveOpen = false;
+        StudentModule.showAllGradesFallback = false;
       }
     } else if (AppState.currentUser.isRealTeacher) {
       AppState.currentUser = {
@@ -810,6 +847,24 @@ const App = {
       };
     }
 
+    this.renderAppShell();
+  },
+
+  switchPreviewGrade(grade) {
+    if (!AppState.currentUser || !AppState.currentUser.isRealTeacher) return;
+    const g = String(grade || '1');
+    AppState.currentUser = {
+      id: g === '1' ? '10101' : (g === '2' ? '20101' : '30101'),
+      name: `${g}학년 체험 학생`,
+      grade: g,
+      classNum: '1',
+      role: 'student',
+      isRealTeacher: true
+    };
+    if (typeof StudentModule !== 'undefined') {
+      StudentModule.showAllGradesFallback = false;
+      StudentModule.isImmersiveOpen = false;
+    }
     this.renderAppShell();
   }
 };

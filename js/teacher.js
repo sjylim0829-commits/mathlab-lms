@@ -10,6 +10,7 @@ const TeacherModule = {
   previewActivityId: null,
   isPreviewBarCollapsed: false,
   activityGradeFilter: 'all',
+  dashboardActivityGradeFilter: 'all',
   rosterGradeFilter: 'all',
   rosterSearchQuery: '',
 
@@ -19,16 +20,41 @@ const TeacherModule = {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.filter(a => !String(a.id || '').startsWith('REDBOOK-'));
+          const cleaned = parsed.filter(a => !String(a.id || '').startsWith('REDBOOK-'));
+          return (typeof CloudDB !== 'undefined' && CloudDB.sortActivities)
+            ? CloudDB.sortActivities(cleaned)
+            : cleaned;
         }
       }
     } catch (e) {}
+    if (typeof CloudDB !== 'undefined' && CloudDB.getOfficialUnitActivities) {
+      return CloudDB.getOfficialUnitActivities();
+    }
     return [];
+  },
+
+  matchesGradeFilter(act, grade) {
+    if (grade === 'all') return true;
+    const tg = String((act && act.targetGrade) || '').trim();
+    if (tg === grade) return true;
+    if (act && act.grade && act.grade.includes(grade + '학년')) return true;
+    return false;
+  },
+
+  setDashboardActivityGradeFilter(grade) {
+    this.dashboardActivityGradeFilter = grade;
+    const contentArea = document.getElementById('teacher-main-view');
+    if (contentArea && this.activeTab === 'dashboard') {
+      contentArea.innerHTML = this.renderDashboard();
+    }
   },
 
   saveActivities(list) {
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
+      const sorted = (typeof CloudDB !== 'undefined' && CloudDB.sortActivities)
+        ? CloudDB.sortActivities(list)
+        : list;
+      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(sorted));
     } catch (e) {}
   },
 
@@ -111,6 +137,9 @@ const TeacherModule = {
 
     const g2Progress = this.computeSyllabusSummary(2);
     const recentSubs = submissions.slice(0, 6);
+    const g1ActCount = activities.filter(a => this.matchesGradeFilter(a, '1')).length;
+    const g2ActCount = activities.filter(a => this.matchesGradeFilter(a, '2')).length;
+    const dashboardActivities = activities.filter(a => this.matchesGradeFilter(a, this.dashboardActivityGradeFilter));
 
     return `
       <div>
@@ -147,7 +176,7 @@ const TeacherModule = {
             <div>
               <span class="stat-value">${activities.length}</span><span class="stat-unit">개</span>
             </div>
-            <span class="stat-sub">학생 런처 실시간 노출</span>
+            <span class="stat-sub tabular-nums">1학년 ${g1ActCount}단원 · 2학년 ${g2ActCount}단원</span>
           </div>
 
           <div class="stat-cell">
@@ -215,31 +244,36 @@ const TeacherModule = {
 
           <!-- Right: Active Deployed Modules -->
           <div class="surface-card" style="padding: 0; overflow: hidden;">
-            <div style="padding: 16px 20px; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center;">
+            <div style="padding: 14px 20px; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
               <strong style="font-size: 0.95rem;">배포 중인 탐구 과제</strong>
-              <button type="button" class="btn btn-sm btn-ghost teacher-tab-btn" data-tab="builder">
-                관리하기 ${Icons.arrowRight}
-              </button>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <div class="segmented-tabs" style="padding: 2px;">
+                  <button type="button" class="segmented-tab ${this.dashboardActivityGradeFilter === 'all' ? 'active' : ''}" style="padding: 3px 8px; font-size: 0.76rem;" onclick="TeacherModule.setDashboardActivityGradeFilter('all')">전체 (${activities.length})</button>
+                  <button type="button" class="segmented-tab ${this.dashboardActivityGradeFilter === '1' ? 'active' : ''}" style="padding: 3px 8px; font-size: 0.76rem;" onclick="TeacherModule.setDashboardActivityGradeFilter('1')">1학년 (${g1ActCount})</button>
+                  <button type="button" class="segmented-tab ${this.dashboardActivityGradeFilter === '2' ? 'active' : ''}" style="padding: 3px 8px; font-size: 0.76rem;" onclick="TeacherModule.setDashboardActivityGradeFilter('2')">2학년 (${g2ActCount})</button>
+                </div>
+                <button type="button" class="btn btn-sm btn-ghost teacher-tab-btn" data-tab="builder">
+                  관리하기 ${Icons.arrowRight}
+                </button>
+              </div>
             </div>
 
-            ${activities.length === 0 ? `
+            ${dashboardActivities.length === 0 ? `
               <div style="padding: 36px 20px; text-align: center; color: var(--text-tertiary); font-size: 0.85rem;">
                 등록된 탐구 과제가 없습니다. [탐구 과제 배포] 메뉴에서 URL을 등록하세요.
               </div>
             ` : `
-              <div style="display: flex; flex-direction: column;">
-                ${activities.map((act, idx) => `
-                  <div style="padding: 14px 20px; ${idx < activities.length - 1 ? 'border-bottom: 1px solid var(--border-subtle);' : ''} display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-                    <div style="min-width: 0;">
-                      <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
-                        <span class="badge badge-neutral">${App.escapeHtml(act.grade || '공통')}</span>
-                      </div>
-                      <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              <div class="dashboard-activity-list">
+                ${dashboardActivities.map((act, idx) => `
+                  <div style="padding: 11px 20px; ${idx < dashboardActivities.length - 1 ? 'border-bottom: 1px solid var(--border-subtle);' : ''} display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                    <div style="min-width: 0; display: flex; align-items: center; gap: 8px;">
+                      <span class="badge ${this.matchesGradeFilter(act, '1') ? 'badge-accent' : 'badge-neutral'}">${App.escapeHtml(act.grade || '공통')}</span>
+                      <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                         ${App.escapeHtml(act.title)}
                       </div>
                     </div>
                     <button type="button" class="btn btn-sm btn-secondary" onclick="TeacherModule.openPreviewActivity('${App.escapeHtml(act.id)}')">
-                      실행 미리보기
+                      실행
                     </button>
                   </div>
                 `).join('')}
@@ -260,14 +294,19 @@ const TeacherModule = {
 
   renderActivityBuilder() {
     const allActivities = this.getActivities();
+    const g1Count = allActivities.filter(a => this.matchesGradeFilter(a, '1')).length;
+    const g2Count = allActivities.filter(a => this.matchesGradeFilter(a, '2')).length;
+    const g3Count = allActivities.filter(a => this.matchesGradeFilter(a, '3')).length;
+
+    const officialCatalog = (typeof CloudDB !== 'undefined' && CloudDB.getOfficialUnitActivities)
+      ? CloudDB.getOfficialUnitActivities()
+      : [];
+    const existingIds = new Set(allActivities.map(a => a.id));
+    const missingOfficialCount = officialCatalog.filter(o => !existingIds.has(o.id)).length;
+
     const filtered = this.activityGradeFilter === 'all'
       ? allActivities
-      : allActivities.filter(a => {
-          const tg = String(a.targetGrade || '');
-          if (tg === this.activityGradeFilter) return true;
-          if (a.grade && a.grade.includes(this.activityGradeFilter + '학년')) return true;
-          return false;
-        });
+      : allActivities.filter(a => this.matchesGradeFilter(a, this.activityGradeFilter));
 
     return `
       <div>
@@ -275,12 +314,20 @@ const TeacherModule = {
           <div>
             <div class="page-eyebrow">학생 런처 연동</div>
             <h1 class="page-title">탐구 과제 배포</h1>
-            <p class="page-desc">단원별 수학 웹앱 URL을 등록하면 해당 학년 학생들의 과제 목록에 즉시 배포됩니다.</p>
+            <p class="page-desc">중1·중2 단원별 인터랙티브 수학 웹앱이 등록되어 있으며 해당 학년 학생 런처에 즉시 노출됩니다.</p>
           </div>
-          <button type="button" class="btn btn-primary" onclick="TeacherModule.toggleEmbedForm()">
-            ${Icons.plus}
-            <span>새 탐구 과제 등록</span>
-          </button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            ${missingOfficialCount > 0 ? `
+              <button type="button" class="btn btn-secondary" onclick="TeacherModule.handleRestoreOfficialCatalog()">
+                ${Icons.refresh}
+                <span>누락 단원 복원 (${missingOfficialCount}개)</span>
+              </button>
+            ` : ''}
+            <button type="button" class="btn btn-primary" onclick="TeacherModule.toggleEmbedForm()">
+              ${Icons.plus}
+              <span>새 탐구 과제 등록</span>
+            </button>
+          </div>
         </div>
 
         <!-- Collapsible Registration Form -->
@@ -328,17 +375,17 @@ const TeacherModule = {
         <!-- Filter Bar -->
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-            <button type="button" class="grade-tab-btn ${this.activityGradeFilter === 'all' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('all')">
+            <button type="button" class="grade-tab-btn tabular-nums ${this.activityGradeFilter === 'all' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('all')">
               전체 (${allActivities.length})
             </button>
-            <button type="button" class="grade-tab-btn ${this.activityGradeFilter === '1' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('1')">
-              1학년
+            <button type="button" class="grade-tab-btn tabular-nums ${this.activityGradeFilter === '1' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('1')">
+              1학년 (${g1Count})
             </button>
-            <button type="button" class="grade-tab-btn ${this.activityGradeFilter === '2' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('2')">
-              2학년
+            <button type="button" class="grade-tab-btn tabular-nums ${this.activityGradeFilter === '2' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('2')">
+              2학년 (${g2Count})
             </button>
-            <button type="button" class="grade-tab-btn ${this.activityGradeFilter === '3' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('3')">
-              3학년
+            <button type="button" class="grade-tab-btn tabular-nums ${this.activityGradeFilter === '3' ? 'active' : ''}" onclick="TeacherModule.setActivityGradeFilter('3')">
+              3학년 (${g3Count})
             </button>
           </div>
           <span style="font-size: 0.8rem; color: var(--text-tertiary);">
@@ -560,6 +607,20 @@ const TeacherModule = {
     App.toast(`'${title}' 과제가 등록되었습니다.`);
   },
 
+  async handleRestoreOfficialCatalog() {
+    if (typeof CloudDB === 'undefined' || !CloudDB.syncOfficialUnitActivities) return;
+    const res = await CloudDB.syncOfficialUnitActivities();
+    const mainView = document.getElementById('teacher-main-view');
+    if (mainView) {
+      mainView.innerHTML = this.renderActivityBuilder();
+    }
+    if (res && res.success) {
+      App.toast(`중1·중2 전체 ${res.count}개 단원 웹앱이 동기화되었습니다.`);
+    } else {
+      App.toast('공식 단원 웹앱 동기화 중 일부 오류가 발생했습니다.', 'error');
+    }
+  },
+
   deleteActivity(actId) {
     if (!confirm('이 탐구 과제를 목록에서 삭제하시겠습니까?')) return;
     const activities = this.getActivities();
@@ -653,10 +714,27 @@ const TeacherModule = {
             src="${App.escapeHtml(embedUrl)}"
             title="${App.escapeHtml(act.title)}"
             allow="fullscreen; clipboard-write"
+            onload="TeacherModule.onPreviewIframeLoaded(this)"
           ></iframe>
         </div>
       </section>
     `;
+  },
+
+  onPreviewIframeLoaded(iframe) {
+    try {
+      if (iframe && iframe.contentWindow) {
+        iframe.contentWindow.postMessage({
+          type: 'MATH_LMS_INIT_STUDENT',
+          student: AppState.currentUser || {
+            id: 'sjylim',
+            name: '임종윤 교사',
+            role: 'teacher'
+          },
+          customToken: null
+        }, '*');
+      }
+    } catch (e) {}
   },
 
   reloadPreviewIframe() {

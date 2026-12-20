@@ -1,30 +1,118 @@
 {
-  "lastUpdated": "2026-08-08T19:20:00+09:00",
-  "totalActivities": 3,
+  "lastUpdated": "2026-12-20T15:20:00+09:00",
+  "totalActivities": 16,
   "activities": [
     {
-      "activityId": "MATH-2026-GEO-01",
-      "deploymentSpecId": "AKfycbz1zC7figOuC7FjoEAT4uQ39Kt3fLirKdSOetoIXvavxzqR4WETvwaf875VNBiBQV1N",
-      "title": "이등변삼각형의 성질 탐구",
-      "grade": 2,
-      "entryPoint": "C:/Users/sjyli/.gemini/antigravity/scratch/mathlab-lms/index.html",
-      "manifestPath": "C:/Users/sjyli/.gemini/antigravity/scratch/mathlab-lms/activity_manifest.json"
+      "activityId": "act-g1-u1",
+      "title": "[1학년] 1. 소인수분해",
+      "grade": 1,
+      "unit": 1,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g1_unit1_prime.html"
     },
     {
-      "activityId": "MATH-2026-GEO-02",
-      "deploymentSpecId": "AKfycbz1zC7figOuC7FjoEAT4uQ39Kt3fLirKdSOetoIXvavxzqR4WETvwaf875VNBiBQV1N",
-      "title": "삼각형의 외심 (Circumcenter) 탐구 웹앱",
-      "grade": 2,
-      "entryPoint": "C:/Users/sjyli/.gemini/antigravity/scratch/math-apps/circumcenter-app/index.html",
-      "manifestPath": "C:/Users/sjyli/.gemini/antigravity/scratch/math-apps/circumcenter-app/activity_manifest.json"
+      "activityId": "act-g1-u2",
+      "title": "[1학년] 2. 정수와 유리수",
+      "grade": 1,
+      "unit": 2,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g1_unit2_integers.html"
     },
     {
-      "activityId": "MATH-2026-GEO-03",
-      "deploymentSpecId": "AKfycbw6TTLyvTkX2CmMVt9a-T3iNuhjK261pG4kXEObPSDg7yl4CvgFt-5ttiiA34H-4yJ0",
-      "title": "삼각형의 내심 (Incenter) 탐구 웹앱",
+      "activityId": "act-g1-u3",
+      "title": "[1학년] 3. 문자와 식",
+      "grade": 1,
+      "unit": 3,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g1_unit3_expressions.html"
+    },
+    {
+      "activityId": "act-g1-u4",
+      "title": "[1학년] 4. 좌표평면과 그래프",
+      "grade": 1,
+      "unit": 4,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g1_coordinate.html"
+    },
+    {
+      "activityId": "act-g1-u5",
+      "title": "[1학년] 5. 도형의 기초",
+      "grade": 1,
+      "unit": 5,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g1_ch5_geometry_base.html"
+    },
+    {
+      "activityId": "act-g1-u6",
+      "title": "[1학년] 6. 평면도형",
+      "grade": 1,
+      "unit": 6,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g1_ch6_plane_figures.html"
+    },
+    {
+      "activityId": "act-g1-u7",
+      "title": "[1학년] 7. 입체도형",
+      "grade": 1,
+      "unit": 7,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g1_ch7_solid_figures.html"
+    },
+    {
+      "activityId": "act-g1-u8",
+      "title": "[1학년] 8. 자료의 정리와 해석",
+      "grade": 1,
+      "unit": 8,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g1_ch8_statistics.html"
+    },
+    {
+      "activityId": "act-g2-u1",
+      "title": "[2학년] 1. 유리수와 순환소수",
       "grade": 2,
-      "entryPoint": "https://script.google.com/macros/s/AKfycbw6TTLyvTkX2CmMVt9a-T3iNuhjK261pG4kXEObPSDg7yl4CvgFt-5ttiiA34H-4yJ0/exec",
-      "manifestPath": "C:/Users/sjyli/OneDrive/바탕 화면/Redbook/gas_project_incenter/PROJECT_HANDOFF_RECORDS.md"
+      "unit": 1,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g2_ch1_rational.html"
+    },
+    {
+      "activityId": "act-g2-u2",
+      "title": "[2학년] 2. 식의 계산",
+      "grade": 2,
+      "unit": 2,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g2_ch2_polynomial.html"
+    },
+    {
+      "activityId": "act-g2-u3",
+      "title": "[2학년] 3. 부등식과 연립방정식",
+      "grade": 2,
+      "unit": 3,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g2_ch3_inequality.html"
+    },
+    {
+      "activityId": "act-g2-u4",
+      "title": "[2학년] 4. 일차함수와 그래프",
+      "grade": 2,
+      "unit": 4,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g2_ch4_linear_function.html"
+    },
+    {
+      "activityId": "act-g2-u5",
+      "title": "[2학년] 5. 삼각형의 성질",
+      "grade": 2,
+      "unit": 5,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g2_geometry.html"
+    },
+    {
+      "activityId": "act-g2-u6",
+      "title": "[2학년] 6. 사각형의 성질",
+      "grade": 2,
+      "unit": 6,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g2_ch6_quadrilateral.html"
+    },
+    {
+      "activityId": "act-g2-u7",
+      "title": "[2학년] 7. 도형의 닮음과 피타고라스 정리",
+      "grade": 2,
+      "unit": 7,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g2_ch7_similarity.html"
+    },
+    {
+      "activityId": "act-g2-u8",
+      "title": "[2학년] 8. 경우의 수와 확률",
+      "grade": 2,
+      "unit": 8,
+      "entryPoint": "https://sjylim0829-commits.github.io/redbook-math-app/g2_ch8_probability.html"
     }
   ]
 }

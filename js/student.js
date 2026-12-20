@@ -23,12 +23,43 @@ const StudentModule = {
   },
 
   formatGradeLabel(act, fallbackGrade) {
-    const g = String(act.targetGrade || '').trim();
+    const id = String((act && act.id) || '');
+    const g = String((act && act.targetGrade) || '').trim();
+    const idMatch = id.match(/^act-g([1-3])-u(\d+)$/i);
+    if (idMatch) {
+      return `중${idMatch[1]} · ${idMatch[2]}단원`;
+    }
     if (g === '1' || (act.grade && act.grade.includes('1학년'))) return '중학교 1학년';
     if (g === '2' || (act.grade && act.grade.includes('2학년'))) return '중학교 2학년';
     if (g === '3' || (act.grade && act.grade.includes('3학년'))) return '중학교 3학년';
     if (g === 'all' || (act.grade && act.grade.includes('전체'))) return '공통 과정';
     return `중학교 ${fallbackGrade}학년`;
+  },
+
+  formatCardTitle(act) {
+    const raw = String((act && act.title) || '').trim();
+    const stripped = raw.replace(/^\[[1-3]학년\]\s*/, '').trim();
+    return stripped || raw;
+  },
+
+  countSubmissionsForActivity(act, mySubs) {
+    if (!act || !Array.isArray(mySubs) || mySubs.length === 0) return 0;
+    const idMatch = String(act.id || '').match(/^act-g([1-3])-u(\d+)$/i);
+    const unitTag = idMatch ? `[중${idMatch[1]}-${idMatch[2]}` : '';
+    const rawTitle = String(act.title || '').trim();
+    const normalizedActTitle = rawTitle
+      .replace(/^\[[^\]]+\]\s*/, '')
+      .replace(/^\d+\.\s*/, '')
+      .trim();
+
+    return mySubs.filter(sub => {
+      const st = String(sub.activityTitle || '');
+      if (!st) return false;
+      if (unitTag && st.includes(unitTag)) return true;
+      if (st === rawTitle) return true;
+      if (normalizedActTitle && st.includes(normalizedActTitle)) return true;
+      return false;
+    }).length;
   },
 
   getCurrentStudent() {
@@ -107,16 +138,10 @@ const StudentModule = {
     const mySubs = this.getStudentSubmissions();
 
     const cardsHtml = activities.map(act => {
-      const cleanTitle = App.escapeHtml(act.title);
+      const cleanTitle = App.escapeHtml(this.formatCardTitle(act));
       const cleanDesc = App.escapeHtml(this.cleanActivityDesc(act.desc));
       const gradeBadge = App.escapeHtml(this.formatGradeLabel(act, studentGrade));
-
-      // Count submissions matching this activity title (or unit keyword)
-      const normalizedActTitle = String(act.title || '').replace(/^\[[^\]]+\]\s*/, '').trim();
-      const matchedCount = mySubs.filter(sub => {
-        const st = String(sub.activityTitle || '');
-        return st === act.title || (normalizedActTitle && st.includes(normalizedActTitle));
-      }).length;
+      const matchedCount = this.countSubmissionsForActivity(act, mySubs);
 
       return `
         <button type="button" class="activity-card" onclick="StudentModule.openImmersiveActivity('${App.escapeHtml(act.id)}')">
@@ -162,7 +187,13 @@ const StudentModule = {
             <h1 class="page-title">나의 탐구 과제</h1>
             <p class="page-desc">과제 카드를 선택하면 태블릿 화면 전체 크기로 실습이 열립니다.</p>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            ${currentUser.isRealTeacher ? `
+              <div class="segmented-tabs" aria-label="미리보기 학년 전환">
+                <button type="button" class="segmented-tab ${studentGrade === '1' ? 'active' : ''}" onclick="App.switchPreviewGrade('1')">1학년 보기</button>
+                <button type="button" class="segmented-tab ${studentGrade === '2' ? 'active' : ''}" onclick="App.switchPreviewGrade('2')">2학년 보기</button>
+              </div>
+            ` : ''}
             ${this.showAllGradesFallback ? `
               <button type="button" class="btn btn-sm btn-secondary" onclick="StudentModule.toggleShowAllGrades()">
                 내 학년(${App.escapeHtml(studentGrade)}학년)만 보기
@@ -389,9 +420,13 @@ const StudentModule = {
     const currentUser = this.getCurrentStudent();
     try {
       if (iframe && iframe.contentWindow) {
+        const token = (typeof App !== 'undefined' && App.getFirebaseCustomToken)
+          ? App.getFirebaseCustomToken()
+          : null;
         iframe.contentWindow.postMessage({
           type: 'MATH_LMS_INIT_STUDENT',
-          student: currentUser
+          student: currentUser,
+          customToken: currentUser.role === 'teacher' ? null : token
         }, '*');
       }
     } catch (e) {}

@@ -1,26 +1,34 @@
 /**
- * Math LMS - Master Cloud Database Sync Engine (Firebase All-Grade Auth + Supabase Sync)
- * Live URL: https://curlymath-lms.web.app
+ * Math LMS - Unified Firebase Cloud Backend Engine (Zero Plaintext Passwords, Zero Direct DB Anon Writes)
+ * Primary Project: redbook-math-lms (Seoul asia-northeast3)
  */
 
-// 🔥 Firebase Cloud Functions v2 (Seoul asia-northeast3 — All Grades 1, 2, 3 Primary Auth & Signup)
+const FIREBASE_WEB_API_KEY = 'AIzaSyCLhCUB-EUswYmdOlMetGBtN3L1wqXpZBY';
 const FIREBASE_AUTH_URL = 'https://asia-northeast3-redbook-math-lms.cloudfunctions.net/authG1';
 const FIREBASE_REGISTER_URL = 'https://asia-northeast3-redbook-math-lms.cloudfunctions.net/registerStudent';
+const FIREBASE_LMS_API_URL = 'https://asia-northeast3-redbook-math-lms.cloudfunctions.net/lmsApi';
 const FIREBASE_TIMEOUT_MS = 12000;
-
-// 🔑 Supabase Project Credentials (Teacher Analytics & Legacy Mirror)
-const SUPABASE_URL = 'https://agcmetuneycqzhvshmoe.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_r_0ZhunAe99ftol-JqL5qg_ADZ1BH_X';
-
-// Legacy Google Sheets GAS Backup Endpoint
-const GOOGLE_SHEETS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxnxVFfw9oeqks1lrDj_SgrS8ltk7HGdcmfA98BlLxf3f7PdC9M47LETlV6JuAbOJ8E/exec';
 
 const LOCAL_STORAGE_KEY_STUDENTS = 'mathlab_students_cache';
 const LOCAL_STORAGE_KEY_PROGRESS = 'mathlab_progress_cache';
-const LOCAL_STORAGE_KEY_CURRICULUM = 'mathlab_curriculum_cache';
 const LOCAL_STORAGE_KEY_SUBMISSIONS = 'mathlab_submissions_cache';
+const LOCAL_STORAGE_KEY_ACTIVITIES = 'mathlab_registered_activities';
+const LOCAL_STORAGE_KEY_SYLLABUS = 'mathlab_syllabus_checklist_cache';
+const SESSION_STORAGE_KEY_ID_TOKEN = 'curlymath_fb_id_token';
+const SESSION_STORAGE_KEY_REFRESH_TOKEN = 'curlymath_fb_refresh_token';
+const SESSION_STORAGE_KEY_TOKEN_EXP = 'curlymath_fb_id_token_exp';
 
 const REDBOOK_PAGES_BASE_URL = 'https://sjylim0829-commits.github.io/redbook-math-app/';
+
+const ALLOWED_EMBED_ORIGINS = [
+  'https://sjylim0829-commits.github.io',
+  'https://redbook-math-lms.web.app',
+  'https://redbook-math-lms.firebaseapp.com',
+  'https://curlymath-lms.web.app',
+  'https://curlymath-lms.firebaseapp.com',
+  'https://curlymath.vercel.app',
+  'https://mathlab-lms-9fdt.vercel.app'
+];
 
 const OFFICIAL_UNIT_ACTIVITIES = [
   // 중학교 1학년 (1~8단원 · YBM 2022 개정)
@@ -171,30 +179,164 @@ const OFFICIAL_UNIT_ACTIVITIES = [
   }
 ];
 
-let _supabaseInstance = null;
+function stripStudentSecrets(student) {
+  if (!student || typeof student !== 'object') return null;
+  const id = String(student.id || '').trim();
+  const name = String(student.name || '').trim();
+  if (!id || !name) return null;
+  return {
+    id,
+    name,
+    grade: String(student.grade || id.charAt(0) || '1').trim(),
+    classNum: String(student.classNum || student.class_num || '1').trim(),
+    isRegistered: student.isRegistered !== false,
+    status: student.status || 'in-progress',
+    score: Number(student.score || 0),
+    createdAt: String(student.createdAt || student.created_at || '')
+  };
+}
 
 const CloudDB = {
-  isSupabaseConfigured() {
-    return (
-      typeof window.supabase !== 'undefined' &&
-      SUPABASE_URL &&
-      !SUPABASE_URL.includes('YOUR_SUPABASE_PROJECT_REF') &&
-      SUPABASE_ANON_KEY &&
-      !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY')
-    );
+  signupConfig: { signupOpen: true, enforceRoster: true },
+
+  /**
+   * Immediately scrub any legacy plaintext `password` fields left in localStorage caches (`A1-3`).
+   */
+  sanitizeLegacyLocalStorage() {
+    try {
+      const rawStudents = localStorage.getItem(LOCAL_STORAGE_KEY_STUDENTS);
+      if (rawStudents) {
+        const parsed = JSON.parse(rawStudents);
+        if (Array.isArray(parsed)) {
+          const hadPassword = parsed.some((item) => item && ('password' in item || 'passwordHash' in item));
+          const scrubbed = parsed.map(stripStudentSecrets).filter(Boolean);
+          if (hadPassword) {
+            localStorage.setItem(LOCAL_STORAGE_KEY_STUDENTS, JSON.stringify(scrubbed));
+          }
+        }
+      }
+      const rawUser = localStorage.getItem('curlymath_session_user');
+      if (rawUser) {
+        const u = JSON.parse(rawUser);
+        if (u && typeof u === 'object' && ('password' in u || 'passwordHash' in u)) {
+          delete u.password;
+          delete u.passwordHash;
+          localStorage.setItem('curlymath_session_user', JSON.stringify(u));
+        }
+      }
+    } catch (_e) {}
   },
 
-  getSupabase() {
-    if (!this.isSupabaseConfigured()) return null;
-    if (!_supabaseInstance) {
-      try {
-        _supabaseInstance = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        console.log('⚡ [CloudDB] Supabase Cloud DB Engine initialized!');
-      } catch (err) {
-        console.warn('⚠️ [CloudDB] Supabase init warning:', err);
+  isAllowedActivityOrigin(origin) {
+    const clean = String(origin || '').trim();
+    if (!clean || clean === 'null') return false;
+    if (ALLOWED_EMBED_ORIGINS.includes(clean)) return true;
+    if (typeof window !== 'undefined' && window.location) {
+      if (clean === window.location.origin) return true;
+      if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.origin)) {
+        return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean);
       }
     }
-    return _supabaseInstance;
+    return false;
+  },
+
+  isAllowedActivityUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return false;
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return false;
+    if (/^(javascript|data|vbscript|file):/i.test(trimmed)) return false;
+    try {
+      const base = (typeof window !== 'undefined' && window.location) ? window.location.origin : 'https://curlymath-lms.web.app';
+      const parsed = new URL(trimmed, base);
+      return this.isAllowedActivityOrigin(parsed.origin);
+    } catch (_e) {
+      return false;
+    }
+  },
+
+  getTargetOriginForUrl(rawUrl) {
+    try {
+      const base = (typeof window !== 'undefined' && window.location) ? window.location.origin : 'https://curlymath-lms.web.app';
+      const parsed = new URL(String(rawUrl || '').trim(), base);
+      return this.isAllowedActivityOrigin(parsed.origin) ? parsed.origin : null;
+    } catch (_e) {
+      return null;
+    }
+  },
+
+  // --- Firebase Custom Token -> Signed ID Token Exchange & Refresh ---
+  async exchangeCustomTokenForIdToken(customToken) {
+    if (!customToken) return null;
+    try {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${FIREBASE_WEB_API_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: customToken, returnSecureToken: true })
+        }
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.idToken) {
+        const expMs = Date.now() + (Math.max(300, Number(data.expiresIn || 3600) - 120) * 1000);
+        try {
+          sessionStorage.setItem(SESSION_STORAGE_KEY_ID_TOKEN, data.idToken);
+          if (data.refreshToken) sessionStorage.setItem(SESSION_STORAGE_KEY_REFRESH_TOKEN, data.refreshToken);
+          sessionStorage.setItem(SESSION_STORAGE_KEY_TOKEN_EXP, String(expMs));
+        } catch (_e) {}
+        return data.idToken;
+      }
+    } catch (err) {
+      console.warn('[CloudDB] CustomToken exchange warning:', err);
+    }
+    return null;
+  },
+
+  async getValidIdToken() {
+    try {
+      const cachedToken = sessionStorage.getItem(SESSION_STORAGE_KEY_ID_TOKEN);
+      const expMs = Number(sessionStorage.getItem(SESSION_STORAGE_KEY_TOKEN_EXP) || 0);
+      if (cachedToken && expMs > Date.now()) {
+        return cachedToken;
+      }
+      const refreshToken = sessionStorage.getItem(SESSION_STORAGE_KEY_REFRESH_TOKEN);
+      if (refreshToken) {
+        const res = await fetch(
+          `https://securetoken.googleapis.com/v1/token?key=${FIREBASE_WEB_API_KEY}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`
+          }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.id_token) {
+            const nextExp = Date.now() + (Math.max(300, Number(data.expires_in || 3600) - 120) * 1000);
+            sessionStorage.setItem(SESSION_STORAGE_KEY_ID_TOKEN, data.id_token);
+            if (data.refresh_token) sessionStorage.setItem(SESSION_STORAGE_KEY_REFRESH_TOKEN, data.refresh_token);
+            sessionStorage.setItem(SESSION_STORAGE_KEY_TOKEN_EXP, String(nextExp));
+            return data.id_token;
+          }
+        }
+      }
+      if (typeof App !== 'undefined' && App.getFirebaseCustomToken) {
+        const ct = App.getFirebaseCustomToken();
+        if (ct) {
+          return await this.exchangeCustomTokenForIdToken(ct);
+        }
+      }
+    } catch (_e) {}
+    return null;
+  },
+
+  clearAuthTokens() {
+    try {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY_ID_TOKEN);
+      sessionStorage.removeItem(SESSION_STORAGE_KEY_REFRESH_TOKEN);
+      sessionStorage.removeItem(SESSION_STORAGE_KEY_TOKEN_EXP);
+    } catch (_e) {}
   },
 
   getStudentsFromLocal() {
@@ -202,20 +344,19 @@ const CloudDB = {
       const raw = localStorage.getItem(LOCAL_STORAGE_KEY_STUDENTS);
       if (raw) {
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
+        if (Array.isArray(parsed)) {
+          return parsed.map(stripStudentSecrets).filter(Boolean);
+        }
       }
-    } catch (e) {
-      console.warn('[CloudDB] Local cache read error:', e);
-    }
+    } catch (_e) {}
     return [];
   },
 
   saveStudentsToLocal(students) {
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY_STUDENTS, JSON.stringify(students));
-    } catch (e) {
-      console.warn('[CloudDB] Local cache save error:', e);
-    }
+      const scrubbed = Array.isArray(students) ? students.map(stripStudentSecrets).filter(Boolean) : [];
+      localStorage.setItem(LOCAL_STORAGE_KEY_STUDENTS, JSON.stringify(scrubbed));
+    } catch (_e) {}
   },
 
   getProgressFromLocal() {
@@ -225,18 +366,14 @@ const CloudDB = {
         const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed : null;
       }
-    } catch (e) {
-      console.warn('[CloudDB] Progress local cache read error:', e);
-    }
+    } catch (_e) {}
     return null;
   },
 
   saveProgressToLocal(progressList) {
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY_PROGRESS, JSON.stringify(progressList));
-    } catch (e) {
-      console.warn('[CloudDB] Progress local cache save error:', e);
-    }
+    } catch (_e) {}
   },
 
   getSubmissionsFromLocal() {
@@ -246,9 +383,7 @@ const CloudDB = {
         const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed : [];
       }
-    } catch (e) {
-      console.warn('[CloudDB] Submissions local cache read error:', e);
-    }
+    } catch (_e) {}
     return [];
   },
 
@@ -258,154 +393,25 @@ const CloudDB = {
       const list = this.getSubmissionsFromLocal();
       list.unshift(submission);
       localStorage.setItem(LOCAL_STORAGE_KEY_SUBMISSIONS, JSON.stringify(list));
-    } catch (e) {
-      console.warn('[CloudDB] Submission local cache save error:', e);
-    }
+    } catch (_e) {}
   },
 
-  // Fetch live student list and progress from Supabase Cloud DB (or fallback)
-  async fetchStudents() {
-    let localList = this.getStudentsFromLocal();
-    const sb = this.getSupabase();
-
-    // 1. Try Supabase Primary Cloud DB
-    if (sb) {
-      try {
-        const [stRes, sylRes, subRes] = await Promise.all([
-          sb.from('students').select('*'),
-          sb.from('progress_checklist').select('*').order('grade', { ascending: true }).order('period', { ascending: true }),
-          sb.from('activity_submissions').select('*').order('submitted_at', { ascending: false }),
-          this.fetchRegisteredActivities()
-        ]);
-
-        const { data: stData, error: stErr } = stRes;
-        if (!stErr && Array.isArray(stData)) {
-          const cleaned = stData.map(s => ({
-            id: String(s.id || '').trim(),
-            name: String(s.name || '').trim(),
-            grade: String(s.grade || '1').trim(),
-            classNum: String(s.class_num || s.classNum || '1').trim(),
-            password: String(s.password || '').trim(),
-            status: 'in-progress',
-            score: 0,
-            createdAt: s.created_at || s.createdAt || ''
-          })).filter(s => s.id && s.name);
-
-          this.saveStudentsToLocal(cleaned);
-
-          const { data: sylData, error: sylErr } = sylRes;
-          if (!sylErr && Array.isArray(sylData) && sylData.length > 0) {
-            const mappedChecklist = sylData.map(item => ({
-              grade: item.grade,
-              period: item.period,
-              mainUnit: item.main_unit || item.mainUnit,
-              subUnit: item.sub_unit || item.subUnit,
-              topic: item.topic,
-              checkedClasses: Array.isArray(item.checked_classes) ? item.checked_classes.map(Number) : String(item.checked_classes || '')
-            }));
-
-            try {
-              localStorage.setItem('mathlab_syllabus_checklist_cache', JSON.stringify(mappedChecklist));
-            } catch(e) {}
-
-            if (typeof ProgressModule !== 'undefined' && ProgressModule.updateFromSheet) {
-              ProgressModule.updateFromSheet(mappedChecklist);
-            }
-          }
-
-          const { data: subData, error: subErr } = subRes;
-          if (!subErr && Array.isArray(subData)) {
-            const mappedSubmissions = subData.map(sub => ({
-              studentId: String(sub.student_id || ''),
-              studentName: String(sub.student_name || ''),
-              grade: String(sub.grade || '1'),
-              classNum: String(sub.class_num || '1'),
-              activityTitle: String(sub.activity_title || ''),
-              answerText: String(sub.answer_text || ''),
-              score: Number(sub.score || 100),
-              submittedAt: sub.submitted_at ? new Date(sub.submitted_at).toLocaleString('ko-KR') : ''
-            }));
-            try {
-              localStorage.setItem(LOCAL_STORAGE_KEY_SUBMISSIONS, JSON.stringify(mappedSubmissions));
-            } catch(e) {}
-          }
-
-          console.log(`⚡ [Supabase Cloud DB] Loaded ${cleaned.length} students & activities in parallel!`);
-          return cleaned;
-        }
-      } catch (err) {
-        console.warn('[CloudDB] Supabase fetch fallback to local/GAS:', err);
-      }
-    }
-
-    // 2. Fallback to Google Sheets GAS
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3000);
-
-      const res = await fetch(GOOGLE_SHEETS_SCRIPT_URL, {
-        method: 'GET',
-        headers: { 'Accept': 'application/json' },
-        signal: controller.signal
-      });
-      clearTimeout(timer);
-
-      if (res && res.ok) {
-        const text = await res.text();
-        let remoteData = null;
-        try {
-          remoteData = JSON.parse(text);
-        } catch (e) {
-          return localList;
-        }
-
-        let remoteStudents = [];
-        if (Array.isArray(remoteData)) {
-          remoteStudents = remoteData;
-        } else if (remoteData && typeof remoteData === 'object') {
-          if (Array.isArray(remoteData.students)) remoteStudents = remoteData.students;
-          if (Array.isArray(remoteData.syllabusChecklist) && remoteData.syllabusChecklist.length > 0) {
-            try {
-              localStorage.setItem('mathlab_syllabus_checklist_cache', JSON.stringify(remoteData.syllabusChecklist));
-            } catch(e) {}
-            if (typeof ProgressModule !== 'undefined' && ProgressModule.updateFromSheet) {
-              ProgressModule.updateFromSheet(remoteData.syllabusChecklist);
-            }
-          }
-        }
-
-        const cleaned = remoteStudents.map(s => ({
-          id: String(s.id || '').trim(),
-          name: String(s.name || '').trim(),
-          grade: String(s.grade || '1').trim(),
-          classNum: String(s.classNum || '1').trim(),
-          password: String(s.password || '').trim(),
-          status: 'in-progress',
-          score: 0,
-          createdAt: s.createdAt || ''
-        })).filter(s => s.id && s.name);
-
-        this.saveStudentsToLocal(cleaned);
-        return cleaned;
-      }
-    } catch (err) {}
-
-    return localList;
-  },
-
-  // --- Firebase Cloud Function Helper (Timeout + Single Transient Retry) ---
-  async _postFirebaseEndpoint(url, payload) {
+  async _postFirebaseEndpoint(url, payload, idToken = null) {
     let lastErr = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), FIREBASE_TIMEOUT_MS);
       try {
+        const headers = {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        };
+        if (idToken) {
+          headers['Authorization'] = `Bearer ${idToken}`;
+        }
         const res = await fetch(url, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
+          headers,
           body: JSON.stringify(payload),
           signal: controller.signal
         });
@@ -414,7 +420,6 @@ const CloudDB = {
         if (res.ok && data && data.success) {
           return { ok: true, status: res.status, data };
         }
-        // Definitive client response (400 / 401 / 404 / 409 / 429): do not retry
         if (res.status >= 400 && res.status < 500 && res.status !== 408) {
           return {
             ok: false,
@@ -438,12 +443,45 @@ const CloudDB = {
       definitive: false,
       status: 0,
       errorType: 'network',
-      message: '인증 서버 응답이 지연되고 있습니다. 와이파이 연결을 확인한 뒤 잠시 후 다시 시도해 주세요.',
+      message: '서버 응답이 지연되고 있습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.',
       error: lastErr
     };
   },
 
-  // Authenticate Grade 1, 2, or 3 student against Firebase Cloud Function `authG1`
+  async callLmsApi(action, payload = {}, requireAuth = true) {
+    let idToken = null;
+    if (requireAuth) {
+      idToken = await this.getValidIdToken();
+      if (!idToken) {
+        return { ok: false, definitive: true, status: 401, errorType: 'unauthorized', message: '인증 세션이 만료되었습니다. 다시 로그인해 주세요.' };
+      }
+    }
+    return await this._postFirebaseEndpoint(FIREBASE_LMS_API_URL, { action, ...payload }, idToken);
+  },
+
+  async authenticateTeacherFirebase(password) {
+    const cleanPw = String(password || '').trim();
+    if (!cleanPw) {
+      return { ok: false, definitive: true, errorType: 'invalid_input', message: '교사 비밀번호를 입력해 주세요.' };
+    }
+    const res = await this._postFirebaseEndpoint(FIREBASE_AUTH_URL, {
+      mode: 'teacher',
+      password: cleanPw
+    });
+    if (res.ok && res.data && res.data.user) {
+      if (res.data.customToken) {
+        await this.exchangeCustomTokenForIdToken(res.data.customToken);
+      }
+      return {
+        ok: true,
+        user: res.data.user,
+        customToken: res.data.customToken || null,
+        message: res.data.message || '교사 인증이 완료되었습니다.'
+      };
+    }
+    return res;
+  },
+
   async authenticateStudentFirebase(studentId, password) {
     const cleanId = String(studentId || '').trim();
     const cleanPw = String(password || '').trim();
@@ -451,11 +489,14 @@ const CloudDB = {
       return { ok: false, definitive: true, errorType: 'invalid_input', message: '학번과 비밀번호를 모두 입력해 주세요.' };
     }
     const res = await this._postFirebaseEndpoint(FIREBASE_AUTH_URL, {
-      mode: 'auto',
+      mode: 'student',
       studentId: cleanId,
       password: cleanPw
     });
     if (res.ok && res.data && res.data.user) {
+      if (res.data.customToken) {
+        await this.exchangeCustomTokenForIdToken(res.data.customToken);
+      }
       return {
         ok: true,
         user: res.data.user,
@@ -466,31 +507,19 @@ const CloudDB = {
     return res;
   },
 
-  // Post new Grade 1, 2, or 3 student registration to Firebase (primary) + non-blocking Supabase mirror
   async registerStudent(newStudent) {
     if (!newStudent || !newStudent.id) {
       return { success: false, errorType: 'invalid_input', message: '학번을 입력해 주세요.' };
     }
-
     const cleanStudent = {
       id: String(newStudent.id).trim(),
       name: String(newStudent.name || '').trim(),
       grade: Number(newStudent.grade || String(newStudent.id).trim().charAt(0) || 1),
-      class_num: Number(newStudent.classNum || 1),
-      password: String(newStudent.password || '').trim(),
-      created_at: new Date().toISOString()
+      classNum: Number(newStudent.classNum || 1),
+      password: String(newStudent.password || '').trim()
     };
 
-    // 1. Authoritative registration on Firebase Cloud Function `registerStudent`
-    //    (Atomically writes `students/{id}`, `rosters/grade{g}`, plus `g1_*` for Grade 1, and blocks duplicate IDs with HTTP 409)
-    const fbRes = await this._postFirebaseEndpoint(FIREBASE_REGISTER_URL, {
-      id: cleanStudent.id,
-      name: cleanStudent.name,
-      grade: cleanStudent.grade,
-      classNum: cleanStudent.class_num,
-      password: cleanStudent.password
-    });
-
+    const fbRes = await this._postFirebaseEndpoint(FIREBASE_REGISTER_URL, cleanStudent);
     if (!fbRes.ok) {
       return {
         success: false,
@@ -499,236 +528,210 @@ const CloudDB = {
       };
     }
 
+    const customToken = (fbRes.data && fbRes.data.customToken) || null;
+    if (customToken) {
+      await this.exchangeCustomTokenForIdToken(customToken);
+    }
+
     const canonicalUser = (fbRes.data && fbRes.data.user) ? fbRes.data.user : {
       id: cleanStudent.id,
       name: cleanStudent.name,
       grade: String(cleanStudent.grade),
-      classNum: String(cleanStudent.class_num),
+      classNum: String(cleanStudent.classNum),
       role: 'student',
       authProvider: 'firebase_claims'
     };
 
-    // 2. Update local cache only AFTER authoritative Firebase registration succeeds
-    const localList = this.getStudentsFromLocal();
-    const idx = localList.findIndex(s => String(s.id) === canonicalUser.id);
-    const localObj = {
-      id: canonicalUser.id,
-      name: canonicalUser.name,
-      grade: String(canonicalUser.grade),
-      classNum: String(canonicalUser.classNum),
-      password: cleanStudent.password,
-      status: 'in-progress',
-      score: 0,
-      createdAt: new Date().toLocaleString('ko-KR')
-    };
-
-    if (idx >= 0) {
-      localList[idx] = localObj;
-    } else {
-      localList.unshift(localObj);
-    }
-    this.saveStudentsToLocal(localList);
-
-    // 3. Non-blocking mirror to Supabase so legacy Monday LMS teacher roster views stay in sync
-    const sb = this.getSupabase();
-    if (sb) {
-      try {
-        const sbMirror = sb.from('students').upsert({
-          id: canonicalUser.id,
-          name: canonicalUser.name,
-          grade: Number(canonicalUser.grade),
-          class_num: Number(canonicalUser.classNum),
-          password: cleanStudent.password,
-          created_at: cleanStudent.created_at
-        }).then(({ error }) => {
-          if (error) console.warn('[CloudDB] Supabase mirror warning:', error);
-          else console.log('⚡ [Supabase Mirror] Synced registered student:', canonicalUser.id);
-        }).catch((err) => {
-          console.warn('[CloudDB] Supabase mirror error:', err);
-        });
-        // Wait at most 2.5s for mirror without ever failing Firebase-verified signup
-        await Promise.race([sbMirror, new Promise((r) => setTimeout(r, 2500))]);
-      } catch (err) {
-        console.warn('[CloudDB] Supabase mirror exception:', err);
-      }
-    }
-
-    console.log('🔥 [Firebase Cloud DB] Student registered (Grade ' + canonicalUser.grade + '):', canonicalUser.id, canonicalUser.name);
     return {
       success: true,
       user: canonicalUser,
-      customToken: (fbRes.data && fbRes.data.customToken) || null,
+      customToken,
       message: (fbRes.data && fbRes.data.message) || `${canonicalUser.name} 학생 계정이 등록되었습니다.`
     };
   },
 
-  // Post student activity exploration result
+  /**
+   * Fetch LMS state:
+   * - Unauthenticated / Student: loads public curriculum bootstrap ONLY (zero student roster / zero PII).
+   * - Authenticated Teacher: loads password-free roster, submissions, signup toggle, and curriculum via `lmsApi`.
+   */
+  async fetchStudents() {
+    this.sanitizeLegacyLocalStorage();
+    const currentUser = (typeof AppState !== 'undefined' && AppState.currentUser) ? AppState.currentUser : null;
+
+    if (currentUser && currentUser.role === 'teacher') {
+      const res = await this.callLmsApi('getTeacherDashboard', {}, true);
+      if (res.ok && res.data) {
+        const cleanedStudents = (res.data.students || []).map(stripStudentSecrets).filter(Boolean);
+        this.saveStudentsToLocal(cleanedStudents);
+
+        if (res.data.signupConfig) {
+          this.signupConfig = res.data.signupConfig;
+        }
+
+        if (Array.isArray(res.data.syllabusChecklist) && res.data.syllabusChecklist.length > 0) {
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_SYLLABUS, JSON.stringify(res.data.syllabusChecklist));
+          } catch (_e) {}
+          if (typeof ProgressModule !== 'undefined' && ProgressModule.updateFromSheet) {
+            ProgressModule.updateFromSheet(res.data.syllabusChecklist);
+          }
+        }
+
+        if (Array.isArray(res.data.submissions)) {
+          const mappedSubs = res.data.submissions.map((sub) => ({
+            studentId: String(sub.studentId || ''),
+            studentName: String(sub.studentName || ''),
+            grade: String(sub.grade || '1'),
+            classNum: String(sub.classNum || '1'),
+            activityTitle: String(sub.activityTitle || ''),
+            answerText: String(sub.answerText || ''),
+            score: Number(sub.score || 100),
+            submittedAt: sub.submittedAt ? new Date(sub.submittedAt).toLocaleString('ko-KR') : ''
+          }));
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_SUBMISSIONS, JSON.stringify(mappedSubs));
+          } catch (_e) {}
+        }
+
+        if (Array.isArray(res.data.activities) && res.data.activities.length > 0) {
+          const sortedActs = this.sortActivities(res.data.activities.filter((a) => this.isAllowedActivityUrl(a.url)));
+          if (sortedActs.length > 0) {
+            try {
+              localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(sortedActs));
+            } catch (_e) {}
+          }
+        }
+
+        return cleanedStudents;
+      }
+      return this.getStudentsFromLocal();
+    }
+
+    // Public / Student bootstrap (curriculum & activities only)
+    const bootRes = await this.callLmsApi('getBootstrap', {}, false);
+    if (bootRes.ok && bootRes.data) {
+      this.signupConfig = { signupOpen: bootRes.data.signupOpen !== false, enforceRoster: true };
+      if (Array.isArray(bootRes.data.syllabusChecklist) && bootRes.data.syllabusChecklist.length > 0) {
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY_SYLLABUS, JSON.stringify(bootRes.data.syllabusChecklist));
+        } catch (_e) {}
+        if (typeof ProgressModule !== 'undefined' && ProgressModule.updateFromSheet) {
+          ProgressModule.updateFromSheet(bootRes.data.syllabusChecklist);
+        }
+      }
+      if (Array.isArray(bootRes.data.activities) && bootRes.data.activities.length > 0) {
+        const sortedActs = this.sortActivities(bootRes.data.activities.filter((a) => this.isAllowedActivityUrl(a.url)));
+        if (sortedActs.length > 0) {
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(sortedActs));
+          } catch (_e) {}
+        }
+      }
+    }
+
+    if (currentUser && currentUser.role === 'student') {
+      const subRes = await this.callLmsApi('getMySubmissions', {}, true);
+      if (subRes.ok && subRes.data && Array.isArray(subRes.data.submissions)) {
+        const mapped = subRes.data.submissions.map((sub) => ({
+          studentId: String(sub.studentId || currentUser.id),
+          studentName: String(sub.studentName || currentUser.name),
+          grade: String(sub.grade || currentUser.grade || '1'),
+          classNum: String(sub.classNum || currentUser.classNum || '1'),
+          activityTitle: String(sub.activityTitle || ''),
+          answerText: String(sub.answerText || ''),
+          score: Number(sub.score || 100),
+          submittedAt: sub.submittedAt ? new Date(sub.submittedAt).toLocaleString('ko-KR') : ''
+        }));
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY_SUBMISSIONS, JSON.stringify(mapped));
+        } catch (_e) {}
+      }
+    }
+
+    return [];
+  },
+
   async saveActivityResult(activityResultData) {
     if (!activityResultData) return { verified: false, error: 'No data' };
 
-    const payload = {
-      student_id: String(activityResultData.studentId || ''),
-      student_name: String(activityResultData.studentName || ''),
+    const localEntry = {
+      studentId: String(activityResultData.studentId || ''),
+      studentName: String(activityResultData.studentName || ''),
       grade: Number(activityResultData.grade || 1),
-      class_num: Number(activityResultData.classNum || 1),
-      activity_title: String(activityResultData.activityTitle || ''),
-      answer_text: String(activityResultData.answerText || ''),
+      classNum: Number(activityResultData.classNum || 1),
+      activityTitle: String(activityResultData.activityTitle || ''),
+      answerText: String(activityResultData.answerText || ''),
       score: Number(activityResultData.score || 100),
-      submitted_at: new Date().toISOString()
-    };
-
-    this.saveSubmissionToLocal({
-      studentId: payload.student_id,
-      studentName: payload.student_name,
-      grade: payload.grade,
-      classNum: payload.class_num,
-      activityTitle: payload.activity_title,
-      answerText: payload.answer_text,
-      score: payload.score,
       submittedAt: new Date().toLocaleString('ko-KR')
-    });
+    };
+    this.saveSubmissionToLocal(localEntry);
 
-    const sb = this.getSupabase();
-    if (sb) {
-      try {
-        const { error } = await sb.from('activity_submissions').insert(payload);
-        if (!error) {
-          console.log('⚡ [Supabase Cloud DB] Activity submission saved!');
-          return { verified: true, dbType: 'Supabase' };
-        }
-      } catch (err) {
-        console.warn('[CloudDB] Supabase submission error:', err);
-      }
-    }
+    const res = await this.callLmsApi('submitActivity', {
+      studentId: localEntry.studentId,
+      studentName: localEntry.studentName,
+      grade: localEntry.grade,
+      classNum: localEntry.classNum,
+      activityTitle: localEntry.activityTitle,
+      answerText: localEntry.answerText,
+      score: localEntry.score
+    }, true);
 
-    // Fallback save to Google Sheets GAS
-    try {
-      const response = await fetch(GOOGLE_SHEETS_SCRIPT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...activityResultData, type: 'activity_result' })
-      });
-      return { verified: true, dbType: 'GoogleSheets' };
-    } catch (err) {
-      return { verified: true, dbType: 'LocalStorage' };
+    if (res.ok) {
+      return { verified: true, dbType: 'Firebase' };
     }
+    return { verified: false, dbType: 'LocalStorage', message: res.message };
   },
 
-  // Save 50-Period Syllabus Checkboard Data to Supabase Cloud DB
   async saveSyllabusChecklist(items) {
     if (!Array.isArray(items)) return { success: false };
-
-    const upsertPayload = items.map(item => ({
-      grade: Number(item.grade || 2),
-      period: Number(item.period),
-      main_unit: String(item.mainUnit || ''),
-      sub_unit: String(item.subUnit || ''),
-      topic: String(item.topic || ''),
-      checked_classes: Array.isArray(item.checkedClasses) ? item.checkedClasses.map(Number) : [],
-      updated_at: new Date().toISOString()
-    }));
-
-    // Update local cache first
     try {
-      localStorage.setItem('mathlab_syllabus_checklist_cache', JSON.stringify(items));
-    } catch (e) {}
+      localStorage.setItem(LOCAL_STORAGE_KEY_SYLLABUS, JSON.stringify(items));
+    } catch (_e) {}
 
-    // 1. Try Supabase Client SDK
-    const sb = this.getSupabase();
-    if (sb) {
-      try {
-        const { error } = await sb.from('progress_checklist').upsert(upsertPayload, { onConflict: 'grade,period' });
-        if (!error) {
-          console.log(`⚡ [Supabase Cloud DB] Saved ${upsertPayload.length} syllabus items via SDK!`);
-          return { success: true };
-        } else {
-          console.warn('[CloudDB] Supabase SDK upsert warning:', error);
-        }
-      } catch (err) {
-        console.warn('[CloudDB] Supabase SDK upsert error:', err);
-      }
-    }
-
-    // 2. Direct REST API PostgREST Upsert (Fail-safe)
-    try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/progress_checklist?on_conflict=grade,period`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'resolution=merge-duplicates'
-        },
-        body: JSON.stringify(upsertPayload)
-      });
-      if (res.ok) {
-        console.log(`⚡ [Supabase Cloud DB] Saved ${upsertPayload.length} syllabus items via REST API!`);
-        return { success: true };
-      } else {
-        const errText = await res.text();
-        console.warn('[CloudDB] Supabase syllabus REST upsert failed:', errText);
-      }
-    } catch (err) {
-      console.warn('[CloudDB] Supabase saveSyllabusChecklist error:', err);
-    }
-
-    return { success: false };
+    const res = await this.callLmsApi('saveSyllabusChecklist', { items }, true);
+    return { success: Boolean(res.ok), message: res.message };
   },
 
-  // Reset student password (Teacher Action)
-  async resetStudentPassword(studentId, newPassword) {
-    if (!studentId || !newPassword) return { success: false, message: '학번과 비밀번호를 입력해 주세요.' };
-
-    const cleanId = String(studentId).trim();
-    const cleanPw = String(newPassword).trim();
-
-    // 1. Update local cache and AppState
-    const localList = this.getStudentsFromLocal();
-    const studentInLocal = localList.find(s => String(s.id).trim() === cleanId);
-    if (studentInLocal) {
-      studentInLocal.password = cleanPw;
-      this.saveStudentsToLocal(localList);
+  async resetStudentPassword(studentId, newPassword, studentName = '') {
+    const cleanId = String(studentId || '').trim();
+    const cleanPw = String(newPassword || '').trim();
+    if (!cleanId || !cleanPw) {
+      return { success: false, message: '학번과 새 비밀번호를 입력해 주세요.' };
     }
-
-    if (typeof AppState !== 'undefined' && AppState.demoStudents) {
-      const studentInAppState = AppState.demoStudents.find(s => String(s.id).trim() === cleanId);
-      if (studentInAppState) {
-        studentInAppState.password = cleanPw;
-      }
+    if (cleanPw.length < 4) {
+      return { success: false, message: '새 비밀번호는 4자 이상으로 입력해 주세요.' };
     }
-
-    // 2. Update in Supabase Cloud DB
-    const sb = this.getSupabase();
-    if (sb) {
-      try {
-        const { error } = await sb.from('students').update({ password: cleanPw }).eq('id', cleanId);
-        if (!error) {
-          console.log('⚡ [Supabase Cloud DB] Password reset for student:', cleanId);
-          return { success: true, message: 'Supabase DB 및 시스템에 비밀번호가 반영되었습니다.' };
-        }
-      } catch (err) {
-        console.warn('[CloudDB] Supabase password reset error:', err);
-      }
-    }
-
-    // Fallback to Google Sheets GAS
-    try {
-      await fetch(GOOGLE_SHEETS_SCRIPT_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ type: 'reset_student_password', id: cleanId, newPassword: cleanPw })
-      });
-      return { success: true, message: '비밀번호가 성공적으로 초기화되었습니다.' };
-    } catch (err) {
-      return { success: true, message: '로컬 환경에 비밀번호가 반영되었습니다.' };
-    }
+    const res = await this.callLmsApi('resetStudentPassword', {
+      studentId: cleanId,
+      newPassword: cleanPw,
+      studentName
+    }, true);
+    return {
+      success: Boolean(res.ok),
+      message: (res.data && res.data.message) || res.message || '비밀번호 초기화 요청이 처리되었습니다.'
+    };
   },
 
-  // ----------------------------------------------------
-  // Registered Inquiry Activities (registered_activities)
-  // ----------------------------------------------------
+  async setSignupOpen(signupOpen) {
+    const res = await this.callLmsApi('setSignupConfig', { signupOpen: Boolean(signupOpen), enforceRoster: true }, true);
+    if (res.ok && res.data && res.data.signupConfig) {
+      this.signupConfig = res.data.signupConfig;
+    }
+    return { success: Boolean(res.ok), signupConfig: this.signupConfig, message: res.message };
+  },
+
+  async upsertRosterStudents(students) {
+    const res = await this.callLmsApi('upsertRoster', { students }, true);
+    return {
+      success: Boolean(res.ok),
+      upsertedCount: (res.data && res.data.upsertedCount) || 0,
+      message: res.message
+    };
+  },
+
   getOfficialUnitActivities() {
-    return OFFICIAL_UNIT_ACTIVITIES.map(act => ({ ...act }));
+    return OFFICIAL_UNIT_ACTIVITIES.map((act) => ({ ...act }));
   },
 
   extractActivitySortKey(act) {
@@ -770,88 +773,71 @@ const CloudDB = {
 
   getFreshActivityUrl(url, forceTimestamp = false) {
     if (!url || typeof url !== 'string') return '';
-    let cleanUrl = url.trim();
-    if (!cleanUrl) return '';
-
-    // Handle local paths or file:// paths by mapping to relative project paths
-    if (cleanUrl.startsWith('C:') || cleanUrl.startsWith('file:///')) {
-      if (cleanUrl.includes('circumcenter-app')) {
-        cleanUrl = 'activities/circumcenter-app/index.html';
-      }
-    }
+    const cleanUrl = url.trim();
+    if (!cleanUrl || !this.isAllowedActivityUrl(cleanUrl)) return '';
 
     try {
-      const dummyBase = 'https://curlymath.local';
+      const base = (typeof window !== 'undefined' && window.location) ? window.location.origin : 'https://curlymath-lms.web.app';
       const isRelative = !cleanUrl.startsWith('http://') && !cleanUrl.startsWith('https://');
-      const parsed = new URL(cleanUrl, dummyBase);
-
-      // Append or refresh timestamp to bypass browser iframe caching
-      parsed.searchParams.set('_t', Date.now().toString());
-
+      const parsed = new URL(cleanUrl, base);
+      if (forceTimestamp) {
+        parsed.searchParams.set('_t', Date.now().toString());
+      }
       if (isRelative) {
         return parsed.pathname.replace(/^\//, '') + parsed.search + parsed.hash;
       }
       return parsed.toString();
-    } catch (e) {
-      const separator = cleanUrl.includes('?') ? '&' : '?';
-      return cleanUrl + separator + '_t=' + Date.now();
+    } catch (_e) {
+      return '';
     }
   },
 
   async fetchRegisteredActivities() {
-    const sb = this.getSupabase();
-    if (sb) {
-      try {
-        const { data, error } = await sb.from('registered_activities').select('*').order('created_at', { ascending: false });
-        if (!error && Array.isArray(data) && data.length > 0) {
-          const mapped = this.sortActivities(data.map(act => ({
-            id: act.id,
-            title: act.title,
-            grade: act.grade,
-            targetGrade: act.target_grade || act.targetGrade || 'all',
-            url: act.url,
-            desc: act.description || act.desc || '',
-            type: act.activity_type || act.type || 'gas'
-          })));
-          try {
-            localStorage.setItem('mathlab_registered_activities', JSON.stringify(mapped));
-          } catch(e) {}
-          return mapped;
-        }
-      } catch (err) {
-        console.warn('[CloudDB] fetchRegisteredActivities error:', err);
-      }
-    }
     try {
-      const cached = localStorage.getItem('mathlab_registered_activities');
+      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return this.sortActivities(parsed);
+          const allowed = parsed.filter((a) => a && this.isAllowedActivityUrl(a.url));
+          if (allowed.length > 0) {
+            return this.sortActivities(allowed);
+          }
         }
       }
-    } catch(e) {}
+    } catch (_e) {}
 
-    // Default fallback catalog: All 16 official Grade 1 & Grade 2 unit web apps
     const defaultActivities = this.getOfficialUnitActivities();
     try {
-      localStorage.setItem('mathlab_registered_activities', JSON.stringify(defaultActivities));
-    } catch(e) {}
+      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(defaultActivities));
+    } catch (_e) {}
     return defaultActivities;
+  },
+
+  async _persistActivitiesToServer() {
+    try {
+      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
+      const list = cached ? JSON.parse(cached) : this.getOfficialUnitActivities();
+      const allowed = (Array.isArray(list) ? list : []).filter((a) => a && this.isAllowedActivityUrl(a.url));
+      const res = await this.callLmsApi('saveActivities', { items: allowed }, true);
+      return { success: Boolean(res.ok), count: allowed.length };
+    } catch (err) {
+      return { success: false, count: 0, error: err };
+    }
   },
 
   async syncOfficialUnitActivities() {
     const catalog = this.getOfficialUnitActivities();
     let existing = [];
     try {
-      const cached = localStorage.getItem('mathlab_registered_activities');
+      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
       if (cached) existing = JSON.parse(cached) || [];
-    } catch (e) {}
+    } catch (_e) {}
 
-    const officialIds = new Set(catalog.map(a => a.id));
-    const officialUrls = new Set(catalog.map(a => a.url));
-    const customActs = existing.filter(a =>
+    const officialIds = new Set(catalog.map((a) => a.id));
+    const officialUrls = new Set(catalog.map((a) => a.url));
+    const customActs = existing.filter((a) =>
       a && a.id &&
+      this.isAllowedActivityUrl(a.url) &&
       !officialIds.has(a.id) &&
       !officialUrls.has(a.url) &&
       a.url !== (REDBOOK_PAGES_BASE_URL + 'index.html')
@@ -859,139 +845,49 @@ const CloudDB = {
 
     const merged = this.sortActivities([...catalog, ...customActs]);
     try {
-      localStorage.setItem('mathlab_registered_activities', JSON.stringify(merged));
-    } catch (e) {}
+      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(merged));
+    } catch (_e) {}
 
-    const sb = this.getSupabase();
-    if (sb) {
-      try {
-        const payloads = catalog.map(act => ({
-          id: act.id,
-          title: act.title,
-          grade: act.grade,
-          target_grade: act.targetGrade,
-          url: act.url,
-          description: act.desc,
-          activity_type: act.type || 'gas'
-        }));
-        const { error } = await sb.from('registered_activities').upsert(payloads);
-        if (error) {
-          console.warn('[CloudDB] syncOfficialUnitActivities error:', error);
-          return { success: false, count: catalog.length, error };
-        }
-        return { success: true, count: catalog.length };
-      } catch (err) {
-        console.warn('[CloudDB] syncOfficialUnitActivities exception:', err);
-        return { success: false, count: catalog.length, error: err };
-      }
-    }
-    return { success: true, count: catalog.length, localOnly: true };
+    return await this._persistActivitiesToServer();
   },
 
   async registerActivity(actData) {
-    if (!actData || !actData.id || !actData.title || !actData.url) return;
-    
-    // Save to local cache first
+    if (!actData || !actData.id || !actData.title || !this.isAllowedActivityUrl(actData.url)) return;
     try {
-      const cached = localStorage.getItem('mathlab_registered_activities');
+      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
       let list = cached ? JSON.parse(cached) : [];
-      list = list.filter(a => a.id !== actData.id);
+      list = list.filter((a) => a.id !== actData.id);
       list.unshift(actData);
-      localStorage.setItem('mathlab_registered_activities', JSON.stringify(list));
-    } catch(e) {}
-
-    // Save to Supabase Cloud DB
-    const sb = this.getSupabase();
-    if (sb) {
-      try {
-        const payload = {
-          id: actData.id,
-          title: actData.title,
-          grade: actData.grade || '전체학년공통',
-          target_grade: actData.targetGrade || 'all',
-          url: actData.url,
-          description: actData.desc || '',
-          activity_type: actData.type || 'gas'
-        };
-        const { error } = await sb.from('registered_activities').upsert(payload);
-        if (!error) {
-          console.log('⚡ [Supabase Cloud DB] Registered activity saved:', actData.id);
-        } else {
-          console.warn('[CloudDB] Supabase registered_activities error:', error);
-        }
-      } catch (err) {
-        console.warn('[CloudDB] registerActivity error:', err);
-      }
-    }
+      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
+    } catch (_e) {}
+    await this._persistActivitiesToServer();
   },
 
   async updateActivity(actData) {
-    if (!actData || !actData.id || !actData.title || !actData.url) return;
-
-    // Update in local cache in place
+    if (!actData || !actData.id || !actData.title || !this.isAllowedActivityUrl(actData.url)) return;
     try {
-      const cached = localStorage.getItem('mathlab_registered_activities');
+      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
       let list = cached ? JSON.parse(cached) : [];
-      const idx = list.findIndex(a => a.id === actData.id);
-      if (idx >= 0) {
-        list[idx] = { ...list[idx], ...actData };
-      } else {
-        list.unshift(actData);
-      }
-      localStorage.setItem('mathlab_registered_activities', JSON.stringify(list));
-    } catch(e) {}
-
-    // Update in Supabase Cloud DB
-    const sb = this.getSupabase();
-    if (sb) {
-      try {
-        const payload = {
-          id: actData.id,
-          title: actData.title,
-          grade: actData.grade || '전체학년공통',
-          target_grade: actData.targetGrade || 'all',
-          url: actData.url,
-          description: actData.desc || '',
-          activity_type: actData.type || 'gas'
-        };
-        const { error } = await sb.from('registered_activities').upsert(payload);
-        if (!error) {
-          console.log('⚡ [Supabase Cloud DB] Registered activity updated:', actData.id);
-        } else {
-          console.warn('[CloudDB] Supabase updateActivity error:', error);
-        }
-      } catch (err) {
-        console.warn('[CloudDB] updateActivity error:', err);
-      }
-    }
+      const idx = list.findIndex((a) => a.id === actData.id);
+      if (idx >= 0) list[idx] = { ...list[idx], ...actData };
+      else list.unshift(actData);
+      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
+    } catch (_e) {}
+    await this._persistActivitiesToServer();
   },
 
   async deleteActivity(actId) {
     if (!actId) return;
-
-    // Delete from local cache
     try {
-      const cached = localStorage.getItem('mathlab_registered_activities');
+      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
       if (cached) {
-        let list = JSON.parse(cached);
-        list = list.filter(a => String(a.id) !== String(actId));
-        localStorage.setItem('mathlab_registered_activities', JSON.stringify(list));
+        const list = JSON.parse(cached).filter((a) => String(a.id) !== String(actId));
+        localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
       }
-    } catch(e) {}
-
-    // Delete from Supabase Cloud DB
-    const sb = this.getSupabase();
-    if (sb) {
-      try {
-        const { error } = await sb.from('registered_activities').delete().eq('id', actId);
-        if (!error) {
-          console.log('⚡ [Supabase Cloud DB] Deleted activity:', actId);
-        }
-      } catch (err) {
-        console.warn('[CloudDB] deleteActivity error:', err);
-      }
-    }
+    } catch (_e) {}
+    await this._persistActivitiesToServer();
   }
 };
 
+CloudDB.sanitizeLegacyLocalStorage();
 window.CloudDB = CloudDB;

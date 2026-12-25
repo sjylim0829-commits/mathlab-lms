@@ -88,39 +88,37 @@ window.addEventListener('message', function(event) {
 학생이 결과를 제출할 때 아래 구조로 `postMessage`를 발송합니다.
 
 ```javascript
+const targetOrigin = 'https://curlymath-lms.web.app'; // 검증된 부모 LMS 출처 지정 ('*' 사용 금지)
 window.parent.postMessage({
   type: 'MATH_LMS_SUBMIT',
   activityTitle: '[탐구 단원명] 2학년 수학 이차함수 그래퍼',
   answerText: 'y = 2x^2 - 4x + 1 꼭짓점 (1, -1)',
   score: 100,
   details: { a: 2, b: -4, c: 1, vertex: [1, -1] }
-}, '*');
+}, targetOrigin);
 ```
 
 ---
 
 ## 3. LMS에 신규 math-app 웹 앱을 자동/수동 임베딩하는 방법
 
-### 1) URL 파라미터를 이용한 자동 즉시 임베딩 (URL Auto-Embed)
-LMS 접속 주소 뒤에 `embed_url`과 `title` 파라미터를 부여하면, 접속 즉시 해당 `math-app`이 LMS 탐구실 목록에 자동으로 임베딩 등록되어 즉시 실행됩니다.
+### 1) URL 파라미터를 이용한 허용 출처 임베딩 (URL Auto-Embed)
+LMS 접속 주소 뒤에 `embed_url`과 `title` 파라미터를 부여하면, **허용된 공식 출처(`https://sjylim0829-commits.github.io` 등)** 에 한하여 해당 `math-app`이 LMS 탐구실에 실행됩니다.
 
 **예시 URL**:
 ```text
-https://mathlab-lms-9fdt.vercel.app/?embed_url=https://YOUR-MATH-APP-URL.vercel.app&title=피타고라스정리가상실습
+https://curlymath-lms.web.app/?embed_url=https://sjylim0829-commits.github.io/redbook-math-app/g2_geometry.html&title=삼각형의성질
 ```
 
 ### 2) 교사 대시보드에서 등록 (Manual Embed)
-1. 영서중 수학 LMS (`https://mathlab-lms-9fdt.vercel.app/`) 교사 모드로 접속 (아이디: `test` / 비밀번호: `11111111`)
-2. `📐 탐구 활동` 탭 클릭
-3. `➕ 신규 GAS/math-app 탐구활동 주소 등록` 버튼 클릭
-4. **웹 앱 URL** 주소 입력 후 등록 ➔ 실시간 목록 반영 및 학생 탐구실에 자동 공유
+1. 영서중 수학 LMS (`https://curlymath-lms.web.app/`) 교사 서버 인증으로 접속
+2. `탐구 과제 배포` 탭 클릭
+3. 허용 출처에 배포된 **웹 앱 URL** 주소 입력 후 등록 ➔ Firebase 클라우드 동기화 및 학생 탐구실에 공유
 
 ---
 
 ## 4. 수집된 학생 데이터 통합 저장 위치
 
-`math-app` 웹 앱에서 전송된 자료는 다음 3곳에 동시에 자동 통합 기록됩니다:
+`math-app` 웹 앱에서 전송된 자료는 Firebase 서버 인증을 거쳐 안전하게 저장됩니다:
 
-1. **LMS 클라우드 DB**: `CloudDB.saveActivityResult()` 호출을 통해 교사 대시보드 및 `학업 이해도 분석` 탭에 즉시 반영
-2. **Google Sheets (중앙 마스터 DB)**: `학교 LMS DB` 구글 시트의 **[탐구활동결과]** 탭에 실시간 행 추가
-3. **Google Drive (아카이빙)**: 구글 드라이브 **[탐구보고서]** 폴더에 학생별 탐구 결과 보고서 자동 생성
+1. **Firebase Cloud Firestore (`redbook-math-lms`)**: 서명된 Firebase ID 토큰 검증 후 단원별 진도(`g1_progress`, `lms_progress`) 및 과제 제출 기록(`lms_submissions`)에 통합 기록됩니다.

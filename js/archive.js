@@ -429,18 +429,18 @@ const ArchiveModule = {
   async resetStudentPassword(studentId, studentName) {
     if (!studentId) return;
 
-    const newPw = prompt(`[비밀번호 초기화]\n대상: ${studentName} (${studentId})\n새 비밀번호를 입력하세요:`, '1234');
+    const newPw = prompt(`[비밀번호 초기화]\n대상: ${studentName} (${studentId})\n새 비밀번호(4자 이상)를 입력하세요:`, '');
     if (newPw === null) return;
 
     const cleanPw = newPw.trim();
-    if (!cleanPw) {
-      App.toast('비밀번호는 비워둘 수 없습니다.', 'error');
+    if (cleanPw.length < 4) {
+      App.toast('새 비밀번호는 4자 이상으로 입력해 주세요.', 'error');
       return;
     }
 
-    const res = await CloudDB.resetStudentPassword(studentId, cleanPw);
+    const res = await CloudDB.resetStudentPassword(studentId, cleanPw, studentName);
     if (res && res.success) {
-      App.toast(`${studentName} 학생 비밀번호가 '${cleanPw}'(으)로 초기화되었습니다.`);
+      App.toast(`${studentName} (${studentId}) 학생 비밀번호가 안전하게 초기화되었습니다.`);
       const mainView = document.getElementById('teacher-main-view');
       if (mainView) mainView.innerHTML = TeacherModule.renderActiveTabView();
     } else {

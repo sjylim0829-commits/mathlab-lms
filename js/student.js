@@ -419,15 +419,23 @@ const StudentModule = {
   onIframeLoaded(iframe) {
     const currentUser = this.getCurrentStudent();
     try {
-      if (iframe && iframe.contentWindow) {
+      if (iframe && iframe.contentWindow && typeof CloudDB !== 'undefined') {
+        const targetOrigin = CloudDB.getTargetOriginForUrl(iframe.src);
+        if (!targetOrigin) return;
         const token = (typeof App !== 'undefined' && App.getFirebaseCustomToken)
           ? App.getFirebaseCustomToken()
           : null;
         iframe.contentWindow.postMessage({
           type: 'MATH_LMS_INIT_STUDENT',
-          student: currentUser,
+          student: {
+            id: currentUser.id,
+            name: currentUser.name,
+            grade: currentUser.grade,
+            classNum: currentUser.classNum,
+            role: currentUser.role
+          },
           customToken: currentUser.role === 'teacher' ? null : token
-        }, '*');
+        }, targetOrigin);
       }
     } catch (e) {}
   },

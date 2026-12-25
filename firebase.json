@@ -18,6 +18,7 @@
       "gas/**",
       "*.md",
       "*.txt",
+      "*.sql",
       "git",
       "sample_student_records.json"
     ],

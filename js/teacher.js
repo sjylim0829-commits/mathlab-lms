@@ -526,6 +526,10 @@ const TeacherModule = {
       App.toast('과제 제목과 웹앱 URL을 입력해 주세요.', 'error');
       return;
     }
+    if (typeof CloudDB !== 'undefined' && !CloudDB.isAllowedActivityUrl(url)) {
+      App.toast('허용된 공식 출처(sjylim0829-commits.github.io 등)의 URL만 등록할 수 있습니다.', 'error');
+      return;
+    }
 
     let gradeLabel = '전체학년공통';
     if (targetGrade === '1') gradeLabel = '1학년전용';
@@ -572,6 +576,10 @@ const TeacherModule = {
 
     if (!title || !url) {
       App.toast('과제 제목과 웹앱 URL을 입력해 주세요.', 'error');
+      return;
+    }
+    if (typeof CloudDB !== 'undefined' && !CloudDB.isAllowedActivityUrl(url)) {
+      App.toast('허용된 공식 출처(sjylim0829-commits.github.io 등)의 URL만 등록할 수 있습니다.', 'error');
       return;
     }
 
@@ -723,16 +731,18 @@ const TeacherModule = {
 
   onPreviewIframeLoaded(iframe) {
     try {
-      if (iframe && iframe.contentWindow) {
+      if (iframe && iframe.contentWindow && typeof CloudDB !== 'undefined') {
+        const targetOrigin = CloudDB.getTargetOriginForUrl(iframe.src);
+        if (!targetOrigin) return;
         iframe.contentWindow.postMessage({
           type: 'MATH_LMS_INIT_STUDENT',
           student: AppState.currentUser || {
-            id: 'sjylim',
+            id: 'teacher_admin',
             name: '임종윤 교사',
             role: 'teacher'
           },
           customToken: null
-        }, '*');
+        }, targetOrigin);
       }
     } catch (e) {}
   },
@@ -833,7 +843,9 @@ const TeacherModule = {
         <td class="tabular-nums" style="font-family: var(--font-mono); font-weight: 600;">${App.escapeHtml(s.id)}</td>
         <td style="font-weight: 600;">${App.escapeHtml(s.name)}</td>
         <td>${App.escapeHtml(s.grade || '1')}학년 ${App.escapeHtml(s.classNum || '1')}반</td>
-        <td class="tabular-nums" style="font-size: 0.8rem; color: var(--text-tertiary);">${App.escapeHtml(s.createdAt || '-')}</td>
+        <td class="tabular-nums" style="font-size: 0.8rem; color: var(--text-tertiary);">
+          ${s.isRegistered === false ? '<span class="badge badge-neutral">가입 대기(명부)</span>' : App.escapeHtml(s.createdAt || '등록됨')}
+        </td>
         <td style="text-align: right; white-space: nowrap;">
           <button type="button" class="btn btn-sm btn-secondary" onclick="ArchiveModule.resetStudentPassword('${App.escapeHtml(s.id)}', '${App.escapeHtml(s.name)}')">
             ${Icons.key}
@@ -857,16 +869,68 @@ const TeacherModule = {
     if (rosterBadge) rosterBadge.textContent = `${students.length}명`;
   },
 
+  async handleToggleSignupOpen() {
+    if (typeof CloudDB === 'undefined' || !CloudDB.setSignupOpen) return;
+    const cur = !(CloudDB.signupConfig && CloudDB.signupConfig.signupOpen === false);
+    const next = !cur;
+    const res = await CloudDB.setSignupOpen(next);
+    if (res && res.success) {
+      App.toast(next ? '신규 학생 가입 창구가 열렸습니다. (명부 일치 학생만 가입 가능)' : '신규 학생 가입 창구가 닫혔습니다.');
+      const mainView = document.getElementById('teacher-main-view');
+      if (mainView) mainView.innerHTML = this.renderAnalytics();
+    } else {
+      App.toast((res && res.message) || '가입 설정 변경에 실패했습니다.', 'error');
+    }
+  },
+
+  async handleBulkRosterPrompt() {
+    const raw = prompt(
+      '[학급 명부 사전 등록]\n한 줄에 한 명씩 "학번 이름" (또는 "학번,이름") 형식으로 붙여넣어 주세요.\n예:\n10101 홍길동\n20328 김철수',
+      ''
+    );
+    if (!raw || !raw.trim()) return;
+    const parsed = [];
+    raw.split(/\r?\n/).forEach((line) => {
+      const m = line.trim().match(/^([1-3][0-9]{4})[\s,\t]+(.+)$/);
+      if (m) {
+        parsed.push({ id: m[1], name: m[2].trim() });
+      }
+    });
+    if (parsed.length === 0) {
+      App.toast('인식된 "5자리학번 이름" 항목이 없습니다.', 'error');
+      return;
+    }
+    const res = await CloudDB.upsertRosterStudents(parsed);
+    if (res && res.success) {
+      await App.syncCloudDatabase();
+      const mainView = document.getElementById('teacher-main-view');
+      if (mainView) mainView.innerHTML = this.renderAnalytics();
+      App.toast(`명부 ${res.upsertedCount}명이 사전 등록되었습니다.`);
+    } else {
+      App.toast((res && res.message) || '명부 등록 중 오류가 발생했습니다.', 'error');
+    }
+  },
+
   renderAnalytics() {
     const { students, submissions } = this.getFilteredStudentsAndSubmissions();
+    const isSignupOpen = !(typeof CloudDB !== 'undefined' && CloudDB.signupConfig && CloudDB.signupConfig.signupOpen === false);
 
     return `
       <div>
         <div class="page-header">
           <div>
-            <div class="page-eyebrow">클라우드 DB 연동</div>
+            <div class="page-eyebrow">Firebase 서버 인증 연동</div>
             <h1 class="page-title">제출 현황 및 학생 명부</h1>
-            <p class="page-desc">학생별 탐구 과제 제출 기록을 조회하고 계정 비밀번호를 관리합니다.</p>
+            <p class="page-desc">학생별 탐구 과제 제출 기록을 조회하고, 사전 등록 명부 기반 신규 가입 개폐 및 비밀번호를 관리합니다.</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn ${isSignupOpen ? 'btn-primary' : 'btn-secondary'}" onclick="TeacherModule.handleToggleSignupOpen()">
+              <span>신규 가입: ${isSignupOpen ? '허용 중 (ON)' : '닫힘 (OFF)'}</span>
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="TeacherModule.handleBulkRosterPrompt()">
+              ${Icons.plus}
+              <span>명부 사전 등록</span>
+            </button>
           </div>
         </div>
 

@@ -96,10 +96,15 @@ const App = {
 
   buildEmbedUrl(rawUrl, userOverride, forceTimestamp = true) {
     if (!rawUrl) return '';
+    if (typeof CloudDB !== 'undefined' && CloudDB.isAllowedActivityUrl && !CloudDB.isAllowedActivityUrl(rawUrl)) {
+      console.warn('[LMS Security] Blocked untrusted activity URL:', rawUrl);
+      return '';
+    }
     let cleanUrl = String(rawUrl).trim();
     if (typeof CloudDB !== 'undefined' && CloudDB.getFreshActivityUrl) {
       cleanUrl = CloudDB.getFreshActivityUrl(cleanUrl, forceTimestamp);
     }
+    if (!cleanUrl) return '';
     const u = userOverride || AppState.currentUser;
     try {
       const parsed = new URL(cleanUrl, window.location.href);
@@ -108,15 +113,15 @@ const App = {
         parsed.searchParams.set('_t', String(Date.now()));
       }
       if (u && u.id) {
+        // Never leak student personal name in URL query parameters (`B2-4`)
         parsed.searchParams.set('lms_uid', String(u.id));
-        parsed.searchParams.set('lms_name', String(u.name || ''));
         parsed.searchParams.set('lms_grade', String(u.grade || '2'));
         parsed.searchParams.set('lms_class', String(u.classNum || '1'));
         parsed.searchParams.set('lms_role', u.role === 'teacher' ? 'teacher' : 'student');
       }
       return parsed.toString();
     } catch (e) {
-      return cleanUrl;
+      return '';
     }
   },
 
@@ -175,6 +180,9 @@ const App = {
       StudentModule.activeActivityId = null;
       StudentModule.isImmersiveOpen = false;
     }
+    if (typeof CloudDB !== 'undefined' && CloudDB.clearAuthTokens) {
+      CloudDB.clearAuthTokens();
+    }
     this.saveUserSession(null);
     this.renderAppShell();
   },
@@ -193,39 +201,53 @@ const App = {
     });
   },
 
+  isActiveActivitySource(sourceWin) {
+    if (!sourceWin) return false;
+    const studentFrame = document.getElementById('math-app-iframe');
+    if (studentFrame && studentFrame.contentWindow === sourceWin) return true;
+    const teacherFrame = document.getElementById('teacher-preview-iframe');
+    if (teacherFrame && teacherFrame.contentWindow === sourceWin) return true;
+    return false;
+  },
+
   bindGlobalMessageListener() {
     if (this._listenerBound) return;
     this._listenerBound = true;
 
     window.addEventListener('message', async (event) => {
       if (!event.data || typeof event.data !== 'object') return;
+      if (typeof CloudDB === 'undefined' || !CloudDB.isAllowedActivityOrigin(event.origin)) return;
+      if (!this.isActiveActivitySource(event.source)) return;
       const data = event.data;
 
       if (data.type === 'MATH_LMS_REQUEST_STUDENT_INFO') {
-        const student = AppState.currentUser || {
-          id: '20328',
-          name: '학생',
-          grade: '2',
-          classNum: '1',
-          role: 'student'
-        };
+        const student = AppState.currentUser;
+        if (!student) return;
         if (event.source && typeof event.source.postMessage === 'function') {
           const token = student.role === 'teacher' ? null : this.getFirebaseCustomToken();
           event.source.postMessage({
             type: 'MATH_LMS_INIT_STUDENT',
-            student: student,
+            student: {
+              id: student.id,
+              name: student.name,
+              grade: student.grade,
+              classNum: student.classNum,
+              role: student.role,
+              authProvider: student.authProvider || 'firebase_claims'
+            },
             customToken: token
-          }, '*');
+          }, event.origin);
         }
       } else if (data.type === 'MATH_LMS_SUBMIT') {
-        const currentUser = AppState.currentUser || { id: '20328', name: '학생', grade: '2', classNum: '1' };
+        const currentUser = AppState.currentUser;
+        if (!currentUser) return;
         const activityTitle = data.activityTitle || '수학 탐구 과제';
         const answerText = data.answerText || (typeof data.details === 'object' ? JSON.stringify(data.details) : String(data.details || ''));
         const score = typeof data.score === 'number' ? data.score : 100;
 
         if (data.alreadySavedToCloud) {
           CloudDB.saveSubmissionToLocal({
-            studentId: String(currentUser.id || '20328'),
+            studentId: String(currentUser.id || ''),
             studentName: String(currentUser.name || '학생'),
             grade: Number(currentUser.grade || 2),
             classNum: Number(currentUser.classNum || 1),
@@ -236,7 +258,7 @@ const App = {
           });
         } else {
           await CloudDB.saveActivityResult({
-            studentId: currentUser.id || '20328',
+            studentId: currentUser.id,
             studentName: currentUser.name || '학생',
             grade: currentUser.grade || '2',
             classNum: currentUser.classNum || '1',
@@ -262,6 +284,10 @@ const App = {
       const title = params.get('title') || '수학 탐구 과제';
 
       if (embedUrl) {
+        if (typeof CloudDB !== 'undefined' && !CloudDB.isAllowedActivityUrl(embedUrl)) {
+          console.warn('[LMS Security] Ignored untrusted embed_url parameter:', embedUrl);
+          return;
+        }
         const activities = TeacherModule.getActivities();
         const existingIdx = activities.findIndex(a => a.url === embedUrl);
         let targetId = '';
@@ -666,6 +692,13 @@ const App = {
       return;
     }
 
+    if (password.length < 4) {
+      const msg = '비밀번호는 4자 이상으로 설정해 주세요.';
+      this.showSignupError(msg);
+      this.toast(msg, 'error');
+      return;
+    }
+
     if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.textContent = '등록 중...';
@@ -691,16 +724,6 @@ const App = {
         authProvider: 'firebase_claims'
       };
 
-      const cachedEntry = {
-        id: registeredUser.id,
-        name: registeredUser.name,
-        grade: String(registeredUser.grade),
-        classNum: String(registeredUser.classNum),
-        password: password,
-        status: 'in-progress',
-        score: 0
-      };
-      AppState.demoStudents = [cachedEntry, ...AppState.demoStudents.filter(s => String(s.id) !== registeredUser.id)];
       this.setFirebaseCustomToken(res.customToken || null);
       this.saveUserSession({
         id: registeredUser.id,
@@ -713,7 +736,7 @@ const App = {
 
       this.closeSignupModal();
       this.renderAppShell();
-      this.toast(`${registeredUser.name} 학생(${registeredUser.grade}학년 ${registeredUser.classNum}반) 계정이 Firebase에 등록되었습니다.`);
+      this.toast(`${registeredUser.name} 학생(${registeredUser.grade}학년 ${registeredUser.classNum}반) 계정이 등록되었습니다.`);
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
@@ -729,19 +752,7 @@ const App = {
     const submitBtn = document.getElementById('login-submit-btn');
 
     if (!inputId || !inputPw) {
-      this.showLoginError('학번(아이디)과 비밀번호를 입력해 주세요.');
-      return;
-    }
-
-    // 1. Teacher Master Account
-    if (inputId === 'sjylim' && (inputPw === 'whddbs012' || inputPw === 'whddbs01!')) {
-      this.setFirebaseCustomToken(null);
-      this.saveUserSession({
-        id: 'sjylim',
-        name: '임종윤 교사',
-        role: 'teacher'
-      });
-      this.renderAppShell();
+      this.showLoginError('학번(또는 교사 아이디)과 비밀번호를 입력해 주세요.');
       return;
     }
 
@@ -751,62 +762,49 @@ const App = {
     }
 
     try {
-      // 2. Primary All-Grade (1, 2, 3) Student Authentication via Firebase Cloud Function `authG1`
-      if (typeof CloudDB !== 'undefined' && typeof CloudDB.authenticateStudentFirebase === 'function') {
-        const fbRes = await CloudDB.authenticateStudentFirebase(inputId, inputPw);
-        if (fbRes && fbRes.ok && fbRes.user) {
-          const u = fbRes.user;
-          this.setFirebaseCustomToken(fbRes.customToken || null);
+      const isStudentId = /^[1-3][0-9]{4}$/.test(inputId) || inputId === '2803';
+
+      // 1. Server-Verified Teacher Authentication (`authG1` mode: 'teacher') — Zero client-side secret checks
+      if (!isStudentId) {
+        const tRes = await CloudDB.authenticateTeacherFirebase(inputPw);
+        if (tRes && tRes.ok && tRes.user) {
+          this.setFirebaseCustomToken(tRes.customToken || null);
           this.saveUserSession({
-            id: String(u.id).trim(),
-            name: String(u.name).trim(),
-            grade: String(u.grade || '1'),
-            classNum: String(u.classNum || '1'),
-            role: u.role || 'student',
+            id: 'teacher_admin',
+            name: tRes.user.name || '임종윤 교사',
+            role: 'teacher',
             authProvider: 'firebase_claims'
           });
+          await this.syncCloudDatabase();
           this.renderAppShell();
           return;
         }
-        if (fbRes && fbRes.definitive) {
-          if (fbRes.errorType === 'not_found') {
-            this.showLoginError('등록되지 않은 학번입니다. 아래 [학생 계정 등록] 버튼으로 먼저 가입해 주세요.');
-          } else {
-            this.showLoginError(fbRes.message || '학번 또는 비밀번호가 일치하지 않습니다.');
-          }
-          return;
-        }
+        this.showLoginError((tRes && tRes.message) || '교사 인증에 실패했습니다. 아이디(또는 5자리 학번)와 비밀번호를 확인해 주세요.');
+        return;
       }
 
-      // 3. Offline / Network-failure fallback to cached Supabase student list
-      let found = AppState.demoStudents.find(
-        s => String(s.id).trim() === inputId && String(s.password).trim() === inputPw
-      );
-
-      if (!found) {
-        await this.syncCloudDatabase();
-        found = AppState.demoStudents.find(
-          s => String(s.id).trim() === inputId && String(s.password).trim() === inputPw
-        );
-      }
-
-      if (found) {
+      // 2. Server-Verified All-Grade (1, 2, 3) Student Authentication (`authG1` mode: 'student')
+      const fbRes = await CloudDB.authenticateStudentFirebase(inputId, inputPw);
+      if (fbRes && fbRes.ok && fbRes.user) {
+        const u = fbRes.user;
+        this.setFirebaseCustomToken(fbRes.customToken || null);
         this.saveUserSession({
-          id: found.id,
-          name: found.name,
-          grade: found.grade || '1',
-          classNum: found.classNum || '1',
-          role: 'student'
+          id: String(u.id).trim(),
+          name: String(u.name).trim(),
+          grade: String(u.grade || '1'),
+          classNum: String(u.classNum || '1'),
+          role: 'student',
+          authProvider: 'firebase_claims'
         });
+        await this.syncCloudDatabase();
         this.renderAppShell();
         return;
       }
 
-      const foundById = AppState.demoStudents.find(s => String(s.id).trim() === inputId);
-      if (foundById) {
-        this.showLoginError('비밀번호가 일치하지 않습니다. 분실 시 담당 선생님께 초기화를 요청해 주세요.');
-      } else {
+      if (fbRes && fbRes.errorType === 'not_found') {
         this.showLoginError('등록되지 않은 학번입니다. 아래 [학생 계정 등록] 버튼으로 먼저 가입해 주세요.');
+      } else {
+        this.showLoginError((fbRes && fbRes.message) || '학번 또는 비밀번호가 일치하지 않습니다.');
       }
     } finally {
       if (submitBtn) {

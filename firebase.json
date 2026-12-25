@@ -1,0 +1,31 @@
+{
+  "hosting": {
+    "target": "curlymath-lms",
+    "public": ".",
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "vercel.json",
+      ".git",
+      ".git/**",
+      ".firebase",
+      ".firebase/**",
+      "**/.*",
+      "**/.*/**",
+      "**/node_modules/**",
+      "gas/**",
+      "*.md",
+      "*.txt",
+      "git",
+      "sample_student_records.json"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}

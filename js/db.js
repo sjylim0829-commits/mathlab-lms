@@ -1,6 +1,6 @@
 /**
  * Math LMS - Master Cloud Database Sync Engine (Firebase All-Grade Auth + Supabase Sync)
- * Live URL: https://curlymath.vercel.app
+ * Live URL: https://curlymath-lms.web.app
  */
 
 // 🔥 Firebase Cloud Functions v2 (Seoul asia-northeast3 — All Grades 1, 2, 3 Primary Auth & Signup)

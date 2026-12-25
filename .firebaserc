@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "redbook-math-lms"
+  },
+  "targets": {
+    "redbook-math-lms": {
+      "hosting": {
+        "curlymath-lms": [
+          "curlymath-lms"
+        ]
+      }
+    }
+  }
+}

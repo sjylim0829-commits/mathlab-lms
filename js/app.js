@@ -128,12 +128,21 @@ const App = {
   restoreUserSession() {
     try {
       const saved = localStorage.getItem('curlymath_session_user');
-      if (saved) {
-        AppState.currentUser = JSON.parse(saved);
-      }
       const savedToken = sessionStorage.getItem('curlymath_fb_custom_token');
+      const savedIdToken = sessionStorage.getItem('curlymath_fb_id_token');
+      const savedRefresh = sessionStorage.getItem('curlymath_fb_refresh_token');
       if (savedToken) {
         AppState.firebaseCustomToken = savedToken;
+      }
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Require an active auth token in this browser session so stale pre-migration sessions re-authenticate cleanly
+        if (parsed && parsed.role === 'teacher' && !savedIdToken && !savedRefresh && !savedToken) {
+          localStorage.removeItem('curlymath_session_user');
+          AppState.currentUser = null;
+          return;
+        }
+        AppState.currentUser = parsed;
       }
     } catch (e) {}
   },
@@ -762,15 +771,17 @@ const App = {
     }
 
     try {
+      const normalizedId = inputId.toLowerCase();
       const isStudentId = /^[1-3][0-9]{4}$/.test(inputId) || inputId === '2803';
+      const isTeacherId = normalizedId === 'sjylim' || normalizedId === 'teacher_admin';
 
       // 1. Server-Verified Teacher Authentication (`authG1` mode: 'teacher') — Zero client-side secret checks
-      if (!isStudentId) {
+      if (isTeacherId) {
         const tRes = await CloudDB.authenticateTeacherFirebase(inputPw);
         if (tRes && tRes.ok && tRes.user) {
           this.setFirebaseCustomToken(tRes.customToken || null);
           this.saveUserSession({
-            id: 'teacher_admin',
+            id: 'sjylim',
             name: tRes.user.name || '임종윤 교사',
             role: 'teacher',
             authProvider: 'firebase_claims'
@@ -779,7 +790,12 @@ const App = {
           this.renderAppShell();
           return;
         }
-        this.showLoginError((tRes && tRes.message) || '교사 인증에 실패했습니다. 아이디(또는 5자리 학번)와 비밀번호를 확인해 주세요.');
+        this.showLoginError((tRes && tRes.message) || '교사 인증에 실패했습니다. 아이디와 비밀번호를 확인해 주세요.');
+        return;
+      }
+
+      if (!isStudentId) {
+        this.showLoginError('학번(5자리 숫자) 또는 교사 아이디(sjylim)를 정확히 입력해 주세요.');
         return;
       }
 
@@ -806,6 +822,9 @@ const App = {
       } else {
         this.showLoginError((fbRes && fbRes.message) || '학번 또는 비밀번호가 일치하지 않습니다.');
       }
+    } catch (err) {
+      console.error('[App] Login error:', err);
+      this.showLoginError('로그인 처리 중 일시적인 오류가 발생했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.');
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;

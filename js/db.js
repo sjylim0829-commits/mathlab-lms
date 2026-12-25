@@ -12,7 +12,7 @@ const FIREBASE_TIMEOUT_MS = 12000;
 const LOCAL_STORAGE_KEY_STUDENTS = 'mathlab_students_cache';
 const LOCAL_STORAGE_KEY_PROGRESS = 'mathlab_progress_cache';
 const LOCAL_STORAGE_KEY_SUBMISSIONS = 'mathlab_submissions_cache';
-const LOCAL_STORAGE_KEY_ACTIVITIES = 'mathlab_registered_activities';
+const DB_STORAGE_KEY_ACTIVITIES = 'mathlab_registered_activities';
 const LOCAL_STORAGE_KEY_SYLLABUS = 'mathlab_syllabus_checklist_cache';
 const SESSION_STORAGE_KEY_ID_TOKEN = 'curlymath_fb_id_token';
 const SESSION_STORAGE_KEY_REFRESH_TOKEN = 'curlymath_fb_refresh_token';
@@ -598,7 +598,7 @@ const CloudDB = {
           const sortedActs = this.sortActivities(res.data.activities.filter((a) => this.isAllowedActivityUrl(a.url)));
           if (sortedActs.length > 0) {
             try {
-              localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(sortedActs));
+              localStorage.setItem(DB_STORAGE_KEY_ACTIVITIES, JSON.stringify(sortedActs));
             } catch (_e) {}
           }
         }
@@ -624,7 +624,7 @@ const CloudDB = {
         const sortedActs = this.sortActivities(bootRes.data.activities.filter((a) => this.isAllowedActivityUrl(a.url)));
         if (sortedActs.length > 0) {
           try {
-            localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(sortedActs));
+            localStorage.setItem(DB_STORAGE_KEY_ACTIVITIES, JSON.stringify(sortedActs));
           } catch (_e) {}
         }
       }
@@ -794,7 +794,7 @@ const CloudDB = {
 
   async fetchRegisteredActivities() {
     try {
-      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
+      const cached = localStorage.getItem(DB_STORAGE_KEY_ACTIVITIES);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -808,14 +808,14 @@ const CloudDB = {
 
     const defaultActivities = this.getOfficialUnitActivities();
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(defaultActivities));
+      localStorage.setItem(DB_STORAGE_KEY_ACTIVITIES, JSON.stringify(defaultActivities));
     } catch (_e) {}
     return defaultActivities;
   },
 
   async _persistActivitiesToServer() {
     try {
-      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
+      const cached = localStorage.getItem(DB_STORAGE_KEY_ACTIVITIES);
       const list = cached ? JSON.parse(cached) : this.getOfficialUnitActivities();
       const allowed = (Array.isArray(list) ? list : []).filter((a) => a && this.isAllowedActivityUrl(a.url));
       const res = await this.callLmsApi('saveActivities', { items: allowed }, true);
@@ -829,7 +829,7 @@ const CloudDB = {
     const catalog = this.getOfficialUnitActivities();
     let existing = [];
     try {
-      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
+      const cached = localStorage.getItem(DB_STORAGE_KEY_ACTIVITIES);
       if (cached) existing = JSON.parse(cached) || [];
     } catch (_e) {}
 
@@ -845,7 +845,7 @@ const CloudDB = {
 
     const merged = this.sortActivities([...catalog, ...customActs]);
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(merged));
+      localStorage.setItem(DB_STORAGE_KEY_ACTIVITIES, JSON.stringify(merged));
     } catch (_e) {}
 
     return await this._persistActivitiesToServer();
@@ -854,11 +854,11 @@ const CloudDB = {
   async registerActivity(actData) {
     if (!actData || !actData.id || !actData.title || !this.isAllowedActivityUrl(actData.url)) return;
     try {
-      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
+      const cached = localStorage.getItem(DB_STORAGE_KEY_ACTIVITIES);
       let list = cached ? JSON.parse(cached) : [];
       list = list.filter((a) => a.id !== actData.id);
       list.unshift(actData);
-      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
+      localStorage.setItem(DB_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
     } catch (_e) {}
     await this._persistActivitiesToServer();
   },
@@ -866,12 +866,12 @@ const CloudDB = {
   async updateActivity(actData) {
     if (!actData || !actData.id || !actData.title || !this.isAllowedActivityUrl(actData.url)) return;
     try {
-      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
+      const cached = localStorage.getItem(DB_STORAGE_KEY_ACTIVITIES);
       let list = cached ? JSON.parse(cached) : [];
       const idx = list.findIndex((a) => a.id === actData.id);
       if (idx >= 0) list[idx] = { ...list[idx], ...actData };
       else list.unshift(actData);
-      localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
+      localStorage.setItem(DB_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
     } catch (_e) {}
     await this._persistActivitiesToServer();
   },
@@ -879,10 +879,10 @@ const CloudDB = {
   async deleteActivity(actId) {
     if (!actId) return;
     try {
-      const cached = localStorage.getItem(LOCAL_STORAGE_KEY_ACTIVITIES);
+      const cached = localStorage.getItem(DB_STORAGE_KEY_ACTIVITIES);
       if (cached) {
         const list = JSON.parse(cached).filter((a) => String(a.id) !== String(actId));
-        localStorage.setItem(LOCAL_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
+        localStorage.setItem(DB_STORAGE_KEY_ACTIVITIES, JSON.stringify(list));
       }
     } catch (_e) {}
     await this._persistActivitiesToServer();

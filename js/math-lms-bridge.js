@@ -7,7 +7,7 @@
 (function(window) {
   'use strict';
 
-  var TRUSTED_LMS_PARENT_RE = /^https:\/\/(curlymath-lms\.(web|firebaseapp)\.app|redbook-math-lms\.(web|firebaseapp)\.app|(curlymath|mathlab-lms-9fdt(?:-[a-z0-9-]+)?|mathlab-lms-two)\.vercel\.app|sjylim0829-commits\.github\.io)$/i;
+  var TRUSTED_LMS_PARENT_RE = /^https:\/\/(curlymath-lms\.(web|firebaseapp)\.app|redbook-math-lms\.(web|firebaseapp)\.app|sjylim0829-commits\.github\.io)$/i;
 
   function isTrustedParentOrigin(origin) {
     var clean = String(origin || '').trim();

@@ -25,9 +25,7 @@ const ALLOWED_EMBED_ORIGINS = [
   'https://redbook-math-lms.web.app',
   'https://redbook-math-lms.firebaseapp.com',
   'https://curlymath-lms.web.app',
-  'https://curlymath-lms.firebaseapp.com',
-  'https://curlymath.vercel.app',
-  'https://mathlab-lms-9fdt.vercel.app'
+  'https://curlymath-lms.firebaseapp.com'
 ];
 
 const OFFICIAL_UNIT_ACTIVITIES = [

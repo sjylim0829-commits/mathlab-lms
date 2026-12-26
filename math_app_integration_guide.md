@@ -36,7 +36,7 @@ sequenceDiagram
 
 ```html
 <!-- HTML head 또는 body 하단에 연동 브릿지 스크립트 추가 -->
-<script src="https://mathlab-lms-9fdt.vercel.app/js/math-lms-bridge.js"></script>
+<script src="https://curlymath-lms.web.app/js/math-lms-bridge.js"></script>
 
 <script>
   // 1. LMS 초기화 및 로그인한 학생 정보 수신

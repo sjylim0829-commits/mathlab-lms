@@ -7,7 +7,6 @@
     "ignore": [
       "firebase.json",
       ".firebaserc",
-      "vercel.json",
       ".git",
       ".git/**",
       ".firebase",
